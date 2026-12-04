@@ -150,20 +150,8 @@ export default function Profile() {
     setTaskActionError("");
     setTaskActionNotice("");
 
-    // task_offers and conversation_tasks are CASCADE-deleted by the DB when the
-    // task row is deleted. Messages carry task_id but may not have a DB cascade,
-    // so we delete them first. Conversations themselves are not deleted (they may
-    // hold history the other party still wants to see).
-    const { error: messagesError } = await supabase
-      .from("messages")
-      .delete()
-      .eq("task_id", taskId);
-
-    if (messagesError) {
-      setTaskActionError(messagesError.message);
-      return;
-    }
-
+    // task_offers and conversation_tasks are CASCADE-deleted with the task;
+    // messages keep their history (their task_id is set to NULL by the DB).
     const { error: taskError } = await supabase
       .from("tasks")
       .delete()
@@ -206,7 +194,7 @@ export default function Profile() {
 
     const { error } = await supabase
       .from("tasks")
-      .update({ status: "done", done_at: new Date().toISOString() })
+      .update({ status: "completed", done_at: new Date().toISOString() })
       .eq("id", taskId)
       .eq("user_id", userId);
 
@@ -275,10 +263,10 @@ export default function Profile() {
     (task) => (task.status || "open") === "open"
   );
   const assignedTasks = (createdTasks || []).filter(
-    (task) => task.status === "assigned"
+    (task) => task.status === "in_progress"
   );
   const doneTasks = (createdTasks || []).filter(
-    (task) => task.status === "done"
+    (task) => task.status === "completed"
   );
   const cancelledTasks = (createdTasks || []).filter(
     (task) => task.status === "cancelled"
@@ -576,7 +564,7 @@ function OwnerTasksSection({
               </span>
             </div>
             <div style={{ marginTop: "0.6rem", display: "flex", gap: "0.5rem" }}>
-              {["open", "assigned"].includes(task.status || "open") && (
+              {["open", "in_progress"].includes(task.status || "open") && (
                 <button
                   style={smallButton}
                   onClick={() => onDone(task.id)}
@@ -584,7 +572,7 @@ function OwnerTasksSection({
                   Mark done
                 </button>
               )}
-              {task.status !== "cancelled" && task.status !== "done" && (
+              {task.status !== "cancelled" && task.status !== "completed" && (
                 <button
                   style={smallButton}
                   onClick={() => onCancel(task.id)}
