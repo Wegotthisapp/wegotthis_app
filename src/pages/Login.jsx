@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 
 export default function Login() {
   const nav = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,8 +19,8 @@ export default function Login() {
     });
     if (error) { setErr(error.message); setLoading(false); return; }
 
-    // on success, go to profile (or wherever you prefer)
-    if (data.session?.user) nav("/profile");
+    // On success, return to the page that required login (or the profile).
+    if (data.session?.user) nav(location.state?.from || "/profile", { replace: true });
     setLoading(false);
   };
 

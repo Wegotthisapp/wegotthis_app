@@ -1,19 +1,13 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabaseClient";
+import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "../auth/useAuth";
 
+// Wrap routes that need a logged-in user; others are sent to /login.
 export default function ProtectedRoute({ children }) {
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+  const { user, loading } = useAuth();
+  const location = useLocation();
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) navigate("/auth");
-      setLoading(false);
-    });
-  }, [navigate]);
-
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <p style={{ padding: 16 }}>Loading...</p>;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   return children;
 }
