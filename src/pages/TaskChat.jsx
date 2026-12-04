@@ -50,6 +50,16 @@ export default function TaskChat() {
     });
   }
 
+  function appendMessage(msg) {
+    if (!msg?.id) return;
+    setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+    requestAnimationFrame(() => {
+      if (listRef.current) {
+        listRef.current.scrollTop = listRef.current.scrollHeight;
+      }
+    });
+  }
+
   useEffect(() => {
     if (!me?.id) return;
 
@@ -88,6 +98,12 @@ export default function TaskChat() {
 
       if (!resolvedPeerUserId) {
         setErr("Missing other user in chat URL. Use /chat/task/:taskId/user/:otherUserId.");
+        setLoading(false);
+        return;
+      }
+
+      if (resolvedPeerUserId === me.id) {
+        setErr("You can't start a chat with yourself. Open your chats from the inbox.");
         setLoading(false);
         return;
       }
@@ -133,27 +149,34 @@ export default function TaskChat() {
     const body = draft.trim();
     setDraft("");
 
-    const { error: msgErr } = await supabase.from("messages").insert({
-      conversation_id: conversationId,
-      task_id: taskId,
-      sender_id: me.id,
-      receiver_id: peerUserId,
-      body,
-      type: "text",
-    });
+    const { data: inserted, error: msgErr } = await supabase
+      .from("messages")
+      .insert({
+        conversation_id: conversationId,
+        task_id: taskId,
+        sender_id: me.id,
+        receiver_id: peerUserId,
+        body,
+        type: "text",
+      })
+      .select("id, conversation_id, sender_id, receiver_id, body, content, created_at, read_at")
+      .single();
 
     if (msgErr) {
       setErr(msgErr.message);
+      setDraft(body);
       setSending(false);
       return;
     }
+
+    // The realtime INSERT event may deliver this same row too; appendMessage dedupes by id.
+    appendMessage(inserted);
 
     await supabase
       .from("conversations")
       .update({ last_message_at: new Date().toISOString() })
       .eq("id", conversationId);
 
-    await loadMessages(conversationId);
     setSending(false);
   }
 
@@ -185,12 +208,7 @@ export default function TaskChat() {
         },
         (payload) => {
           const msg = payload.new;
-          setMessages((prev) => [...prev, msg]);
-          requestAnimationFrame(() => {
-            if (listRef.current) {
-              listRef.current.scrollTop = listRef.current.scrollHeight;
-            }
-          });
+          appendMessage(msg);
           if (msg.sender_id !== me.id) markThreadRead();
         }
       )

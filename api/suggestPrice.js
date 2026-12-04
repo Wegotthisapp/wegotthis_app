@@ -48,7 +48,15 @@ export default async function handler(req, res) {
     const data = await apiRes.json();
     const suggestion = data.choices?.[0]?.message?.content?.trim() || "";
 
-    res.status(200).json({ price: suggestion });
+    // The model answers in free text like "30–50 EUR"; extract the numbers
+    // so the client can fill the min/max fields directly.
+    const numbers = (suggestion.match(/\d+(?:[.,]\d+)?/g) || []).map((n) =>
+      Number(n.replace(",", "."))
+    );
+    const price_min = numbers[0] ?? null;
+    const price_max = numbers[1] ?? numbers[0] ?? null;
+
+    res.status(200).json({ price: suggestion, price_min, price_max, currency: "EUR" });
   } catch (err) {
     console.error("AI price error", err);
     res.status(500).json({ error: "AI price suggestion failed" });

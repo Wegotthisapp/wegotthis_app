@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions } from "../lib/constants";
 import CategoryRow from "../components/CategoryRow";
@@ -36,20 +37,22 @@ export default function Home() {
 
   // 1) User geolocation
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setGeoError("Geolocation is not supported by your browser.");
-      return;
-    }
+    let cancelled = false;
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+    Geolocation.getCurrentPosition()
+      .then((pos) => {
+        if (cancelled) return;
         setUserPosition([pos.coords.latitude, pos.coords.longitude]);
-      },
-      () => {
+      })
+      .catch(() => {
+        if (cancelled) return;
         setGeoError("Unable to fetch your location. Using Milan as fallback.");
         setUserPosition([45.4642, 9.19]);
-      }
-    );
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // 2) Logged-in user + tasks
@@ -110,7 +113,7 @@ export default function Home() {
     return acc;
   }, {});
 
-  const definedOrder = (categoryOptions || []).map((c) => c.value);
+  const definedOrder = categoryOptions;
   const allCategories = Object.keys(groupedByCategory);
 
   const sortedCategories = allCategories.sort((a, b) => {
