@@ -24,7 +24,6 @@ export default function AddTask() {
     }
   }, [user, authLoading, navigate]);
 
-  const [taskType, setTaskType] = useState("ask");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
@@ -156,7 +155,6 @@ export default function AddTask() {
 
     const task = {
       user_id: user.id,
-      task_type: taskType,
       title,
       description,
       category,
@@ -191,7 +189,6 @@ export default function AddTask() {
     alert("Task created!");
 
     // Reset once
-    setTaskType("ask");
     setTitle("");
     setDescription("");
     setCategory("");
@@ -221,36 +218,6 @@ export default function AddTask() {
       <h2 style={{ textAlign: "center", marginBottom: "1rem" }}>Add a New Task</h2>
 
       <form onSubmit={handleSubmit} style={formStyle}>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          {[
-            { value: "ask", label: "I need help", hint: "Request" },
-            { value: "offer", label: "I can help", hint: "Offer" },
-          ].map(({ value, label, hint }) => {
-            const selected = taskType === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setTaskType(value)}
-                aria-pressed={selected}
-                style={{
-                  flex: 1,
-                  padding: "0.75rem",
-                  borderRadius: "8px",
-                  border: selected ? "2px solid #007BFF" : "1px solid #ddd",
-                  background: selected ? "#e6f4ff" : "#fff",
-                  color: "#0f172a",
-                  fontWeight: selected ? 700 : 500,
-                  cursor: "pointer",
-                }}
-              >
-                {label}
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 500 }}>{hint}</div>
-              </button>
-            );
-          })}
-        </div>
-
         <input
           type="text"
           placeholder="Title"

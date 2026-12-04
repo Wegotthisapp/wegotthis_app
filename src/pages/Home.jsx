@@ -74,7 +74,6 @@ export default function Home() {
             "title",
             "description",
             "category",
-            "task_type",
             "status",
             "created_at",
             "price_min",
