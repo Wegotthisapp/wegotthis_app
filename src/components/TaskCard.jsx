@@ -70,6 +70,11 @@ export default function TaskCard({ task, isOwn, user }) {
     >
       <div style={styles.topRow}>
         <div style={styles.leftTop}>
+          {task?.task_type && (
+            <span style={task.task_type === "offer" ? styles.typeOffer : styles.typeAsk}>
+              {task.task_type === "offer" ? "Offer" : "Request"}
+            </span>
+          )}
           {task?.category && <span style={styles.category}>{task.category}</span>}
           {isOwn && <span style={styles.badge}>My task</span>}
         </div>
@@ -150,6 +155,22 @@ const styles = {
     textTransform: "uppercase",
     letterSpacing: "0.05em",
     color: "#777",
+  },
+  typeAsk: {
+    fontSize: "0.7rem",
+    padding: "0.1rem 0.4rem",
+    borderRadius: "999px",
+    background: "#dbeafe",
+    color: "#1e40af",
+    fontWeight: 700,
+  },
+  typeOffer: {
+    fontSize: "0.7rem",
+    padding: "0.1rem 0.4rem",
+    borderRadius: "999px",
+    background: "#ede9fe",
+    color: "#5b21b6",
+    fontWeight: 700,
   },
   badge: {
     fontSize: "0.75rem",
