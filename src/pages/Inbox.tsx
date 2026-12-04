@@ -99,7 +99,7 @@ function InboxRowItem({
   isMine: boolean;
   onOpen: () => void;
 }) {
-  const tone = getTone(isMine, row.task_type);
+  const tone = getTone(isMine);
 
   return (
     <button
@@ -125,28 +125,15 @@ function InboxRowItem({
           </div>
         </div>
 
-        <TaskChip isMine={isMine} taskType={row.task_type} />
+        <TaskChip isMine={isMine} />
       </div>
     </button>
   );
 }
 
-function TaskChip({
-  isMine,
-  taskType,
-}: {
-  isMine: boolean;
-  taskType: "ask" | "offer";
-}) {
-  const label =
-    taskType === "offer"
-      ? isMine
-        ? "My offer"
-        : "Offer"
-      : isMine
-        ? "My request"
-        : "Request";
-  const tone = getTone(isMine, taskType);
+function TaskChip({ isMine }: { isMine: boolean }) {
+  const label = isMine ? "My request" : "Request";
+  const tone = getTone(isMine);
 
   return (
     <span
@@ -285,18 +272,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
 };
 
-function getTone(isMine: boolean, taskType: "ask" | "offer") {
+function getTone(isMine: boolean) {
   if (isMine) {
-    if (taskType === "offer") {
-      return {
-        cardBg: "#ffffff",
-        cardBorder: "#ede9fe",
-        chipBg: "#ede9fe",
-        chipBorder: "#c4b5fd",
-        chipText: "#6d28d9",
-        strip: "#a78bfa",
-      };
-    }
     return {
       cardBg: "#ffffff",
       cardBorder: "#ede9fe",
@@ -304,16 +281,6 @@ function getTone(isMine: boolean, taskType: "ask" | "offer") {
       chipBorder: "#ddd6fe",
       chipText: "#6d28d9",
       strip: "#c4b5fd",
-    };
-  }
-  if (taskType === "offer") {
-    return {
-      cardBg: "#ffffff",
-      cardBorder: "#bfdbfe",
-      chipBg: "#dbeafe",
-      chipBorder: "#93c5fd",
-      chipText: "#1d4ed8",
-      strip: "#60a5fa",
     };
   }
   return {

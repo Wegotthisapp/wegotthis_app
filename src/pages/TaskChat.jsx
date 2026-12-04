@@ -4,16 +4,6 @@ import { resolveConversationId } from "../lib/resolveConversation";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
 
-const TYPE_COLORS = {
-  ask: { bg: "#dbeafe", fg: "#1e40af", border: "#bfdbfe" },
-  offer: { bg: "#ede9fe", fg: "#5b21b6", border: "#ddd6fe" },
-};
-
-function typeMeta(taskType) {
-  const t = (taskType || "ask").toLowerCase();
-  return TYPE_COLORS[t] || TYPE_COLORS.ask;
-}
-
 export default function TaskChat() {
   const { taskId, otherUserId } = useParams();
   const navigate = useNavigate();
@@ -80,7 +70,7 @@ export default function TaskChat() {
 
       const { data: taskRow, error: taskErr } = await supabase
         .from("tasks")
-        .select("id, title, user_id, status, task_type, price_min, price_max, currency, is_negotiable, description")
+        .select("id, title, user_id, status, price_min, price_max, currency, is_negotiable, description")
         .eq("id", taskId)
         .maybeSingle();
 
@@ -235,8 +225,6 @@ export default function TaskChat() {
     );
   }
 
-  const meta = typeMeta(task?.task_type);
-
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: 24, color: "#111827" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -265,28 +253,13 @@ export default function TaskChat() {
         <div
           style={{
             marginTop: 16,
-            border: `1px solid ${meta.border}`,
+            border: "1px solid #e5e7eb",
             borderRadius: 18,
             padding: 16,
             background: "white",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span
-              style={{
-                background: meta.bg,
-                color: meta.fg,
-                border: `1px solid ${meta.border}`,
-                padding: "0.18rem 0.55rem",
-                borderRadius: 999,
-                fontWeight: 900,
-                fontSize: 12,
-                textTransform: "uppercase",
-                letterSpacing: "0.06em",
-              }}
-            >
-              {task.task_type === "offer" ? "OFFER" : "ASK"}
-            </span>
 
             <div style={{ fontWeight: 950, fontSize: 16, color: "#111827" }}>{task.title}</div>
           </div>
