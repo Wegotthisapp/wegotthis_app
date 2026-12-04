@@ -11,9 +11,15 @@ export default function Profile() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [helperCategories, setHelperCategories] = useState([]);
   const [helperTools, setHelperTools] = useState([]);
-  const [maxRadiusKm, setMaxRadiusKm] = useState(5); // UI state; DB column will be wired later
+  const [maxRadiusKm, setMaxRadiusKm] = useState(5);
+  const [customTool, setCustomTool] = useState("");
   const [availabilityText, setAvailabilityText] = useState("");
   const [availableGeneral, setAvailableGeneral] = useState(false);
+  const [timeSlots, setTimeSlots] = useState({
+    mornings: false,
+    weekday_evenings: false,
+    weekends: false,
+  });
   const [isProfessional, setIsProfessional] = useState(false);
 
   const [rating, setRating] = useState(0);
@@ -42,11 +48,10 @@ export default function Profile() {
       setUserId(user.id);
       setUserEmail(user.email || "");
 
-      // Do NOT select max_distance_km for now to avoid schema errors
       const { data, error } = await supabase
         .from("profiles")
         .select(
-          "full_name, avatar_url, helper_categories, helper_tools, availability, is_professional, rating_as_helper, num_helper_reviews"
+          "full_name, avatar_url, helper_categories, helper_tools, max_radius_km, availability, is_professional, rating_as_helper, num_helper_reviews"
         )
         .eq("id", user.id)
         .maybeSingle();
@@ -58,30 +63,15 @@ export default function Profile() {
         setAvatarUrl(data.avatar_url || "");
         setHelperCategories(data.helper_categories || []);
         setHelperTools(data.helper_tools || []);
-        // Try to read either max_distance_km or max_radius_km if present
-        const maybeMax = data.max_distance_km ?? data.max_radius_km ?? null;
-        if (maybeMax != null) setMaxRadiusKm(Number(maybeMax));
-        if (data.availability) {
-          if (typeof data.availability === "object") {
-            setAvailabilityText(data.availability.note || "");
-            setAvailableGeneral(Boolean(data.availability.general));
-          } else if (typeof data.availability === "string") {
-            const trimmedAvailability = data.availability.trim();
-            if (trimmedAvailability) {
-              try {
-                const parsed = JSON.parse(trimmedAvailability);
-                if (parsed && typeof parsed === "object") {
-                  setAvailabilityText(parsed.note || "");
-                  setAvailableGeneral(Boolean(parsed.general));
-                } else {
-                  setAvailabilityText(data.availability);
-                }
-              } catch {
-                setAvailabilityText(data.availability);
-              }
-            }
-          }
-        }
+        if (data.max_radius_km != null) setMaxRadiusKm(Number(data.max_radius_km));
+        const availability = parseAvailability(data.availability);
+        setAvailabilityText(availability.note);
+        setAvailableGeneral(availability.general);
+        setTimeSlots({
+          mornings: availability.mornings,
+          weekday_evenings: availability.weekday_evenings,
+          weekends: availability.weekends,
+        });
         setIsProfessional(Boolean(data.is_professional));
         setRating(data.rating_as_helper || 0);
         setNumReviews(data.num_helper_reviews || 0);
@@ -223,6 +213,20 @@ export default function Profile() {
     listSetter(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   };
 
+  const addCustomTool = () => {
+    const trimmed = customTool.trim();
+    if (trimmed && !helperTools.includes(trimmed)) {
+      setHelperTools([...helperTools, trimmed]);
+    }
+    setCustomTool("");
+  };
+
+  // Tools the user added themselves, shown alongside the standard options.
+  const allToolOptions = [
+    ...toolsOptions,
+    ...helperTools.filter((tool) => !toolsOptions.includes(tool)),
+  ];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -236,24 +240,20 @@ export default function Profile() {
       return;
     }
 
-    let availabilityValue = null;
-    const trimmedAvailability = availabilityText.trim();
-    if (trimmedAvailability || availableGeneral) {
-      availabilityValue = JSON.stringify({
-        note: trimmedAvailability,
-        general: availableGeneral,
-      });
-    }
+    const radius = Number(maxRadiusKm);
 
-    // Build updates WITHOUT updated_at
     const updates = {
       id: user.id,
       full_name: fullName,
       avatar_url: avatarUrl || null,
       helper_categories: helperCategories,
       helper_tools: helperTools,
-      // When DB column is ready, add: max_distance_km: Number(maxRadiusKm)
-      availability: availabilityValue,
+      max_radius_km: Number.isFinite(radius) && radius >= 0 ? radius : null,
+      availability: {
+        general: availableGeneral,
+        ...timeSlots,
+        note: availabilityText.trim(),
+      },
       is_professional: isProfessional,
     };
 
@@ -365,7 +365,7 @@ export default function Profile() {
         <div>
           <label className="field-label">Tools you have</label>
           <div style={chipContainer}>
-            {toolsOptions.map((tool) => {
+            {allToolOptions.map((tool) => {
               const selected = helperTools.includes(tool);
               return (
                 <button
@@ -378,6 +378,23 @@ export default function Profile() {
                 </button>
               );
             })}
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+            <input
+              value={customTool}
+              onChange={(e) => setCustomTool(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomTool();
+                }
+              }}
+              placeholder="Add another tool…"
+              style={{ ...inputStyle, marginTop: 0, flex: 1 }}
+            />
+            <button type="button" onClick={addCustomTool} style={smallButton}>
+              Add
+            </button>
           </div>
         </div>
 
@@ -415,6 +432,19 @@ export default function Profile() {
           >
             I’m generally available
           </span>
+        </div>
+
+        <div style={chipContainer}>
+          {TIME_SLOTS.map(({ key, label }) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => setTimeSlots((prev) => ({ ...prev, [key]: !prev[key] }))}
+              className={`chip ${timeSlots[key] ? "chip--selected" : "chip--unselected"}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <label className="field-label">Preferred times (optional)</label>
@@ -654,6 +684,33 @@ function TasksSection({ title, color, tasks, emptyText }) {
         ))}
     </div>
   );
+}
+
+const TIME_SLOTS = [
+  { key: "mornings", label: "Mornings" },
+  { key: "weekday_evenings", label: "Weekday evenings" },
+  { key: "weekends", label: "Weekends" },
+];
+
+// availability is jsonb. Older rows may hold a JSON-encoded string, plain
+// text, or HelperSetup's old "weekdays_evenings" key; normalise them all.
+function parseAvailability(raw) {
+  let value = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      value = { note: value };
+    }
+  }
+  if (!value || typeof value !== "object") value = {};
+  return {
+    general: Boolean(value.general),
+    mornings: Boolean(value.mornings),
+    weekday_evenings: Boolean(value.weekday_evenings ?? value.weekdays_evenings),
+    weekends: Boolean(value.weekends),
+    note: typeof value.note === "string" ? value.note : "",
+  };
 }
 
 const inputStyle = {

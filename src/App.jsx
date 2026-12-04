@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -15,7 +15,6 @@ import Login from "./pages/Login";
 import MapPage from "./pages/Map";
 import TaskDetails from "./pages/TaskDetails";
 import Auth from "./pages/Auth";
-import HelperSetup from "./pages/HelperSetup";
 import PublicProfile from "./pages/PublicProfile";
 
 export default function App() {
@@ -38,7 +37,7 @@ export default function App() {
         <Route path="/task/:id" element={<TaskDetails />} />
         <Route path="/profile/:userId" element={<PublicProfile />} />
         <Route path="/auth" element={<Auth />} />
-        <Route path="/helper-setup" element={<ProtectedRoute><HelperSetup /></ProtectedRoute>} />
+        <Route path="/helper-setup" element={<Navigate to="/profile" replace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
