@@ -10,7 +10,6 @@ export default function Tasks() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [selectedType, setSelectedType] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -20,14 +19,13 @@ export default function Tasks() {
       let query = supabase
         .from("tasks")
         .select(
-          "id, user_id, title, description, category, status, task_type, price_min, price_max, currency, max_distance_km, created_at"
+          "id, user_id, title, description, category, status, price_min, price_max, currency, max_distance_km, created_at"
         )
         .eq("status", "open")
         .order("created_at", { ascending: false })
         .limit(100);
 
       if (selectedCategory) query = query.eq("category", selectedCategory);
-      if (selectedType) query = query.eq("task_type", selectedType);
 
       const { data, error } = await query;
 
@@ -40,13 +38,13 @@ export default function Tasks() {
 
       setLoading(false);
     })();
-  }, [selectedCategory, selectedType]);
+  }, [selectedCategory]);
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "1.5rem 1rem" }}>
       <h2 style={{ marginBottom: "1rem" }}>Browse Tasks</h2>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1.25rem" }}>
         <button
           onClick={() => setSelectedCategory("")}
           style={chip(selectedCategory === "")}
@@ -64,21 +62,6 @@ export default function Tasks() {
         ))}
       </div>
 
-      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem" }}>
-        {[
-          { label: "All types", value: "" },
-          { label: "Requests (Ask)", value: "ask" },
-          { label: "Offers", value: "offer" },
-        ].map(({ label, value }) => (
-          <button
-            key={value}
-            onClick={() => setSelectedType(value)}
-            style={chip(selectedType === value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
 
       {error && <p style={{ color: "red" }}>{error}</p>}
 

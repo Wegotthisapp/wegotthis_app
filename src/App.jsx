@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 import Home from "./pages/Home";
 import Tasks from "./pages/Tasks";
@@ -24,21 +25,32 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/tasks" element={<Tasks />} />
-        <Route path="/add-task" element={<AddTask />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route path="/add-task" element={<ProtectedRoute><AddTask /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/social" element={<Social />} />
         <Route path="/courses" element={<Courses />} />
-        <Route path="/chat" element={<Chat />} />
-        <Route path="/chat/task/:taskId" element={<TaskChat />} />
-        <Route path="/chat/task/:taskId/user/:otherUserId" element={<TaskChat />} />
+        <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+        <Route path="/chat/task/:taskId" element={<ProtectedRoute><TaskChat /></ProtectedRoute>} />
+        <Route path="/chat/task/:taskId/user/:otherUserId" element={<ProtectedRoute><TaskChat /></ProtectedRoute>} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/task/:id" element={<TaskDetails />} />
         <Route path="/profile/:userId" element={<PublicProfile />} />
         <Route path="/auth" element={<Auth />} />
-        <Route path="/helper-setup" element={<HelperSetup />} />
+        <Route path="/helper-setup" element={<ProtectedRoute><HelperSetup /></ProtectedRoute>} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
+  );
+}
+
+function NotFound() {
+  return (
+    <div style={{ maxWidth: 600, margin: "3rem auto", padding: "0 16px", textAlign: "center" }}>
+      <h2>Page not found</h2>
+      <p>This page doesn't exist or has moved.</p>
+      <Link to="/">Back to home</Link>
+    </div>
   );
 }

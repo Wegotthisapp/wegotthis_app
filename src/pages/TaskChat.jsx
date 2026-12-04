@@ -4,16 +4,6 @@ import { resolveConversationId } from "../lib/resolveConversation";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
 
-const TYPE_COLORS = {
-  ask: { bg: "#dbeafe", fg: "#1e40af", border: "#bfdbfe" },
-  offer: { bg: "#ede9fe", fg: "#5b21b6", border: "#ddd6fe" },
-};
-
-function typeMeta(taskType) {
-  const t = (taskType || "ask").toLowerCase();
-  return TYPE_COLORS[t] || TYPE_COLORS.ask;
-}
-
 export default function TaskChat() {
   const { taskId, otherUserId } = useParams();
   const navigate = useNavigate();
@@ -50,6 +40,16 @@ export default function TaskChat() {
     });
   }
 
+  function appendMessage(msg) {
+    if (!msg?.id) return;
+    setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+    requestAnimationFrame(() => {
+      if (listRef.current) {
+        listRef.current.scrollTop = listRef.current.scrollHeight;
+      }
+    });
+  }
+
   useEffect(() => {
     if (!me?.id) return;
 
@@ -70,7 +70,7 @@ export default function TaskChat() {
 
       const { data: taskRow, error: taskErr } = await supabase
         .from("tasks")
-        .select("id, title, user_id, status, task_type, price_min, price_max, currency, is_negotiable, description")
+        .select("id, title, user_id, status, price_min, price_max, currency, is_negotiable, description")
         .eq("id", taskId)
         .maybeSingle();
 
@@ -88,6 +88,12 @@ export default function TaskChat() {
 
       if (!resolvedPeerUserId) {
         setErr("Missing other user in chat URL. Use /chat/task/:taskId/user/:otherUserId.");
+        setLoading(false);
+        return;
+      }
+
+      if (resolvedPeerUserId === me.id) {
+        setErr("You can't start a chat with yourself. Open your chats from the inbox.");
         setLoading(false);
         return;
       }
@@ -133,27 +139,34 @@ export default function TaskChat() {
     const body = draft.trim();
     setDraft("");
 
-    const { error: msgErr } = await supabase.from("messages").insert({
-      conversation_id: conversationId,
-      task_id: taskId,
-      sender_id: me.id,
-      receiver_id: peerUserId,
-      body,
-      type: "text",
-    });
+    const { data: inserted, error: msgErr } = await supabase
+      .from("messages")
+      .insert({
+        conversation_id: conversationId,
+        task_id: taskId,
+        sender_id: me.id,
+        receiver_id: peerUserId,
+        body,
+        type: "text",
+      })
+      .select("id, conversation_id, sender_id, receiver_id, body, content, created_at, read_at")
+      .single();
 
     if (msgErr) {
       setErr(msgErr.message);
+      setDraft(body);
       setSending(false);
       return;
     }
+
+    // The realtime INSERT event may deliver this same row too; appendMessage dedupes by id.
+    appendMessage(inserted);
 
     await supabase
       .from("conversations")
       .update({ last_message_at: new Date().toISOString() })
       .eq("id", conversationId);
 
-    await loadMessages(conversationId);
     setSending(false);
   }
 
@@ -185,12 +198,7 @@ export default function TaskChat() {
         },
         (payload) => {
           const msg = payload.new;
-          setMessages((prev) => [...prev, msg]);
-          requestAnimationFrame(() => {
-            if (listRef.current) {
-              listRef.current.scrollTop = listRef.current.scrollHeight;
-            }
-          });
+          appendMessage(msg);
           if (msg.sender_id !== me.id) markThreadRead();
         }
       )
@@ -216,8 +224,6 @@ export default function TaskChat() {
       </div>
     );
   }
-
-  const meta = typeMeta(task?.task_type);
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: 24, color: "#111827" }}>
@@ -247,28 +253,13 @@ export default function TaskChat() {
         <div
           style={{
             marginTop: 16,
-            border: `1px solid ${meta.border}`,
+            border: "1px solid #e5e7eb",
             borderRadius: 18,
             padding: 16,
             background: "white",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span
-              style={{
-                background: meta.bg,
-                color: meta.fg,
-                border: `1px solid ${meta.border}`,
-                padding: "0.18rem 0.55rem",
-                borderRadius: 999,
-                fontWeight: 900,
-                fontSize: 12,
-                textTransform: "uppercase",
-                letterSpacing: "0.06em",
-              }}
-            >
-              {task.task_type === "offer" ? "OFFER" : "ASK"}
-            </span>
 
             <div style={{ fontWeight: 950, fontSize: 16, color: "#111827" }}>{task.title}</div>
           </div>

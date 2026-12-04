@@ -1,10 +1,8 @@
 import { supabase } from "../lib/supabaseClient";
-import type { TaskType } from "../ui/taskColors";
 
 export type InboxRow = {
   task_id: string;
   task_title: string;
-  task_type: TaskType;
   task_owner_id: string;
 
   conversation_id: string;
@@ -32,7 +30,7 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
     .select(
       `
       task:tasks!conversation_tasks_task_id_fkey (
-        id, title, task_type, user_id
+        id, title, user_id
       ),
       conversation:conversations!conversation_tasks_conversation_id_fkey (
         id, user_a, user_b
@@ -86,7 +84,6 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
     return {
       task_id: task.id,
       task_title: task.title,
-      task_type: task.task_type,
       task_owner_id: task.user_id,
 
       conversation_id: conv.id,

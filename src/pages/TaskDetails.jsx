@@ -92,7 +92,10 @@ export default function TaskDetails() {
   }, [user?.id, task?.user_id]);
 
   const goToChat = () => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      navigate("/login");
+      return;
+    }
     if (!task?.id || !task?.user_id) return;
     navigate(`/chat/task/${task.id}/user/${task.user_id}`);
   };
@@ -122,14 +125,26 @@ export default function TaskDetails() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button
-            type="button"
-            onClick={goToChat}
-            style={{ padding: "10px 14px", cursor: "pointer" }}
-          >
-            Chat with this person
-          </button>
-          {isMyTask && <div style={{ fontSize: 14, opacity: 0.8 }}>This is your task.</div>}
+          {isMyTask ? (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate("/chat")}
+                style={{ padding: "10px 14px", cursor: "pointer" }}
+              >
+                View chats
+              </button>
+              <div style={{ fontSize: 14, opacity: 0.8 }}>This is your task.</div>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={goToChat}
+              style={{ padding: "10px 14px", cursor: "pointer" }}
+            >
+              Chat with this person
+            </button>
+          )}
 
           <button
             type="button"

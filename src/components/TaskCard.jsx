@@ -30,7 +30,10 @@ export default function TaskCard({ task, isOwn, user }) {
   const isOpen = task?.status ? task.status === "open" : true;
   const goToChat = (e) => {
     e?.stopPropagation?.();
-    if (!user?.id) return;
+    if (!user?.id) {
+      navigate("/login");
+      return;
+    }
     if (!task?.id || !task?.user_id) return;
     navigate(`/chat/task/${task.id}/user/${task.user_id}`);
   };
@@ -89,7 +92,7 @@ export default function TaskCard({ task, isOwn, user }) {
         </div>
 
         <div style={styles.actionCol}>
-          {task?.user_id && (
+          {task?.user_id && !isOwn && (
             <button
               type="button"
               style={{
@@ -104,7 +107,7 @@ export default function TaskCard({ task, isOwn, user }) {
                 if (!task?.user_id) return;
                 goToChat(e);
               }}
-              disabled={!task?.user_id || !isOpen || !user?.id}
+              disabled={!task?.user_id || !isOpen}
             >
               Chat with this person
             </button>

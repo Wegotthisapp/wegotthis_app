@@ -4,7 +4,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions, toolsOptions } from "../lib/constants";
 import { useAuth } from "../auth/useAuth";
-import { apiUrl } from "../lib/apiBase";
+import { postApi } from "../lib/apiBase";
 
 const formatSuggestedPrice = (min, max, currency) => {
   const cur = currency || "EUR";
@@ -54,11 +54,7 @@ export default function AddTask() {
     }
 
     try {
-      const response = await fetch(apiUrl("/api/generateDescription"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, category }),
-      });
+      const response = await postApi("/api/generateDescription", { title, category });
 
       const data = await response.json();
 
@@ -89,14 +85,10 @@ export default function AddTask() {
     }
 
     try {
-      const response = await fetch(apiUrl("/api/suggestPrice"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          category,
-          city: "Milan",
-        }),
+      const response = await postApi("/api/suggestPrice", {
+        title,
+        category,
+        city: locationLabel || "Milan",
       });
 
       const data = await response.json();
