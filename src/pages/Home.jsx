@@ -4,6 +4,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions } from "../lib/constants";
 import CategoryRow from "../components/CategoryRow";
+import RequestsForYou from "../components/RequestsForYou";
 import { BRAND } from "../config/brand";
 
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
@@ -155,6 +156,8 @@ export default function Home() {
           </Link>
         )}
       </section>
+
+      <RequestsForYou />
 
       {geoError && <p style={styles.error}>{geoError}</p>}
       {tasksError && <p style={styles.error}>Error loading tasks: {tasksError}</p>}

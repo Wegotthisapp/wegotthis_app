@@ -15,18 +15,31 @@ function ClickToPlace({ onPick }) {
   return null;
 }
 
+// Re-centre only when the chosen point changes (not on every re-render,
+// which would snap the map back while the user is panning or typing).
 function FollowPoint({ point }) {
   const map = useMap();
+  const lat = point?.[0];
+  const lng = point?.[1];
   useEffect(() => {
-    if (point) map.setView(point, Math.max(map.getZoom(), 15));
-  }, [point, map]);
+    if (lat != null && lng != null) map.setView([lat, lng], Math.max(map.getZoom(), 14));
+  }, [lat, lng, map]);
   return null;
 }
 
 // Lets the poster set an APPROXIMATE task location three ways: current
 // position, address/postcode search, or tapping the map. Only a rounded point
 // (~100 m) is ever passed up, so the exact home address is never saved.
-export default function LocationPicker({ lat, lng, label, onChange }) {
+export default function LocationPicker({
+  lat,
+  lng,
+  label,
+  onChange,
+  title = "Where is the task?",
+  hint = `Only an approximate area (about ${APPROX_RADIUS_M} m) is shown to others. Your exact address is never saved — share it in the chat once you've picked a helper.`,
+  showLabel = true,
+  radiusKm = null,
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState("");
@@ -73,11 +86,8 @@ export default function LocationPicker({ lat, lng, label, onChange }) {
 
   return (
     <div style={box}>
-      <div style={{ fontWeight: 700 }}>Where is the task?</div>
-      <div style={hint}>
-        Only an approximate area (about {APPROX_RADIUS_M} m) is shown to others. Your exact address
-        is never saved — share it in the chat once you've picked a helper.
-      </div>
+      <div style={{ fontWeight: 700 }}>{title}</div>
+      <div style={hintStyle}>{hint}</div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" onClick={useMyLocation} disabled={!!busy} style={primaryBtn}>
@@ -131,7 +141,7 @@ export default function LocationPicker({ lat, lng, label, onChange }) {
 
       {error && <div style={{ color: "#b91c1c", fontSize: 14 }}>{error}</div>}
 
-      <div style={hint}>Or tap the map to place the area.</div>
+      <div style={hintStyle}>Or tap the map to place the area.</div>
       <div style={{ height: 240, borderRadius: 10, overflow: "hidden", border: "1px solid #e2e8f0" }}>
         <MapContainer center={point || DEFAULT_CENTER} zoom={point ? 15 : 12} style={{ height: "100%", width: "100%" }}>
           <TileLayer
@@ -140,12 +150,16 @@ export default function LocationPicker({ lat, lng, label, onChange }) {
           />
           <ClickToPlace onPick={(a, b) => setPoint(a, b)} />
           <FollowPoint point={point} />
+          {point && radiusKm > 0 && (
+            <Circle center={point} radius={radiusKm * 1000} pathOptions={{ color: "#059669", fillOpacity: 0.06, weight: 1 }} />
+          )}
           {point && (
             <Circle center={point} radius={APPROX_RADIUS_M} pathOptions={{ color: "#2563eb", fillOpacity: 0.2 }} />
           )}
         </MapContainer>
       </div>
 
+      {showLabel && (
       <label style={{ display: "block" }}>
         Area name shown on the task (optional)
         <input
@@ -156,6 +170,7 @@ export default function LocationPicker({ lat, lng, label, onChange }) {
           style={{ ...input, marginTop: 6 }}
         />
       </label>
+      )}
     </div>
   );
 }
@@ -169,7 +184,7 @@ const box = {
   flexDirection: "column",
   gap: 10,
 };
-const hint = { fontSize: 13, color: "#475569" };
+const hintStyle = { fontSize: 13, color: "#475569" };
 const input = { width: "100%", padding: "0.65rem", borderRadius: 8, border: "1px solid #ddd", fontSize: "1rem", boxSizing: "border-box" };
 const primaryBtn = {
   padding: "0.6rem 0.9rem",

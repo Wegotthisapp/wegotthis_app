@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
+import MatchNotifier from "./components/MatchNotifier";
 
 import Home from "./pages/Home";
 import Tasks from "./pages/Tasks";
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Navbar />
+      <MatchNotifier />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/tasks" element={<Tasks />} />
