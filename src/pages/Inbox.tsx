@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { chatStage, fetchInbox, personColor, type InboxRow } from "../data/inbox";
 import { useAuth } from "../auth/useAuth";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 type Tab = "mine" | "responded" | "archive";
 type ArchiveView = "requested" | "helped" | "all";
@@ -61,6 +61,7 @@ function rank(status: string, fading: boolean) {
 export default function Inbox() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [tab, setTab] = useState<Tab>("mine");
@@ -68,7 +69,10 @@ export default function Inbox() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   // When set, the list shows every current chat with this one person.
-  const [personId, setPersonId] = useState<string | null>(null);
+  // A chat's "See all chats" button opens the inbox already filtered.
+  const [personId, setPersonId] = useState<string | null>(
+    (location.state as { personId?: string } | null)?.personId ?? null
+  );
 
   useEffect(() => {
     let alive = true;

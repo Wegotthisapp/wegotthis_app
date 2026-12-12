@@ -46,6 +46,7 @@ export default function TaskChat() {
   const [task, setTask] = useState(null);
   const [peerUserId, setPeerUserId] = useState(null);
   const [responders, setResponders] = useState([]);
+  const [peerProfileName, setPeerProfileName] = useState("");
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -158,6 +159,14 @@ export default function TaskChat() {
         }
 
         setPeerUserId(resolvedPeerUserId);
+        supabase
+          .from("public_profiles")
+          .select("full_name")
+          .eq("id", resolvedPeerUserId)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (!cancelled) setPeerProfileName(data?.full_name || "");
+          });
         setConversationId(resolvedConversationId);
         await loadMessages(resolvedConversationId);
       } catch (resolverError) {
@@ -254,6 +263,8 @@ export default function TaskChat() {
       supabase.removeChannel(channel);
     };
   }, [conversationId, me?.id, taskId]);
+
+  const peerName = responders.find((p) => p.id === peerUserId)?.name || peerProfileName;
 
   if (!me && !authLoading) {
     return (
@@ -404,6 +415,25 @@ export default function TaskChat() {
         </div>
       )}
 
+      {peerUserId && (
+        <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={() => navigate("/chat", { state: { personId: peerUserId } })}
+            style={personAction(personColor(peerUserId))}
+          >
+            See all chats{peerName ? ` with ${peerName}` : ""}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/profile/${peerUserId}`)}
+            style={personAction(personColor(peerUserId))}
+          >
+            See profile
+          </button>
+        </div>
+      )}
+
       <div
         ref={listRef}
         style={{
@@ -491,3 +521,14 @@ export default function TaskChat() {
     </div>
   );
 }
+
+const personAction = (color) => ({
+  padding: "6px 12px",
+  borderRadius: 999,
+  border: `1px solid ${color.strong}`,
+  background: "white",
+  color: color.strong,
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "pointer",
+});
