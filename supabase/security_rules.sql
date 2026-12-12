@@ -67,6 +67,21 @@ create policy "profiles_select_own" on public.profiles
 
 -- Kept: profiles_insert_own, profiles_update_own
 
+-- Users may edit only their ordinary profile fields. Trust and reputation
+-- fields (is_pro, rating, rating_as_helper, num_helper_reviews,
+-- completed_tasks, created_at) can only be changed by server-side code.
+revoke insert, update on public.profiles from anon, authenticated;
+grant insert (id, name, full_name, username, avatar_url, profile_picture_url, bio,
+              websites, phone, city, categories, tools, helper_categories, helper_tools,
+              skills_good, skills_maybe, skills_considering, is_professional,
+              professional_field, certificate_url, max_radius_km, availability)
+  on public.profiles to authenticated;
+grant update (name, full_name, username, avatar_url, profile_picture_url, bio,
+              websites, phone, city, categories, tools, helper_categories, helper_tools,
+              skills_good, skills_maybe, skills_considering, is_professional,
+              professional_field, certificate_url, max_radius_km, availability)
+  on public.profiles to authenticated;
+
 -- Make sure the view keeps running with its owner's rights (the default),
 -- so it can still show other users' public fields.
 alter view public.public_profiles set (security_invoker = false);
