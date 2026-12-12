@@ -127,6 +127,15 @@ export default function TaskDetails() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {isMyTask ? (
             <>
+              {(task.status || "open") === "open" && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/task/${task.id}/edit`)}
+                  style={{ padding: "10px 14px", cursor: "pointer" }}
+                >
+                  Edit task
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => navigate("/chat")}

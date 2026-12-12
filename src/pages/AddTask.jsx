@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions, toolsOptions } from "../lib/constants";
@@ -14,8 +14,11 @@ const formatSuggestedPrice = (min, max, currency) => {
   return "";
 };
 
+// Used for both creating a task (/add-task) and editing one (/task/:id/edit).
 export default function AddTask() {
   const navigate = useNavigate();
+  const { id: editId } = useParams();
+  const isEdit = Boolean(editId);
   const { user, loading: authLoading } = useAuth();
 
   useEffect(() => {
@@ -44,6 +47,55 @@ export default function AddTask() {
   const [showManualCoords, setShowManualCoords] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [loadingTask, setLoadingTask] = useState(isEdit);
+  const [loadError, setLoadError] = useState("");
+
+  // Edit mode: load the task and fill in the form. Only the owner's open
+  // tasks can be edited.
+  useEffect(() => {
+    if (!isEdit || !user?.id) return;
+    let cancelled = false;
+
+    (async () => {
+      setLoadingTask(true);
+      setLoadError("");
+
+      const { data, error } = await supabase
+        .from("tasks")
+        .select(
+          "id, user_id, status, title, description, category, tools_needed, price_min, price_max, currency, max_distance_km, location_text, location_lat, location_lng"
+        )
+        .eq("id", editId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (error || !data) {
+        setLoadError(error?.message || "Task not found, or it isn't yours.");
+      } else if ((data.status || "open") !== "open") {
+        setLoadError("Only open tasks can be edited.");
+      } else {
+        setTitle(data.title || "");
+        setDescription(data.description || "");
+        setCategory(data.category || "");
+        setToolsNeeded(data.tools_needed || []);
+        setPriceMin(data.price_min != null ? String(data.price_min) : "");
+        setPriceMax(data.price_max != null ? String(data.price_max) : "");
+        setCurrency(data.currency || "EUR");
+        setDistanceValue(data.max_distance_km != null ? String(data.max_distance_km) : "");
+        setDistanceUnit("km");
+        setLocationLabel(data.location_text || "");
+        setLocationLat(data.location_lat != null ? String(data.location_lat) : "");
+        setLocationLng(data.location_lng != null ? String(data.location_lng) : "");
+      }
+      setLoadingTask(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEdit, editId, user?.id]);
 
   const handleAiDescription = async () => {
     if (!title && !category) {
@@ -153,8 +205,7 @@ export default function AddTask() {
     const locationLatNumber = locationLat !== "" ? Number(locationLat) : null;
     const locationLngNumber = locationLng !== "" ? Number(locationLng) : null;
 
-    const task = {
-      user_id: user.id,
+    const fields = {
       title,
       description,
       category,
@@ -169,12 +220,32 @@ export default function AddTask() {
       location_text: locationLabel || null,
       location_lat: locationLatNumber,
       location_lng: locationLngNumber,
+    };
 
+    if (isEdit) {
+      const { error } = await supabase
+        .from("tasks")
+        .update(fields)
+        .eq("id", editId)
+        .eq("user_id", user.id);
+
+      setLoading(false);
+
+      if (error) {
+        alert("Error saving task: " + error.message);
+        return;
+      }
+
+      navigate(`/task/${editId}`);
+      return;
+    }
+
+    const task = {
+      ...fields,
+      user_id: user.id,
       barter: false,
       is_negotiable: false,
-
       status: "open",
-      // created_at: new Date().toISOString(), // optional; keep DB default if you have it
     };
 
     const { error } = await supabase.from("tasks").insert([task]);
@@ -213,9 +284,19 @@ export default function AddTask() {
     );
   };
 
+  if (isEdit && (loadingTask || loadError)) {
+    return (
+      <div style={containerStyle}>
+        {loadError ? <p style={{ color: "#b91c1c" }}>{loadError}</p> : <p>Loading task…</p>}
+      </div>
+    );
+  }
+
   return (
     <div style={containerStyle}>
-      <h2 style={{ textAlign: "center", marginBottom: "1rem" }}>Add a New Task</h2>
+      <h2 style={{ textAlign: "center", marginBottom: "1rem" }}>
+        {isEdit ? "Edit Task" : "Add a New Task"}
+      </h2>
 
       <form onSubmit={handleSubmit} style={formStyle}>
         <input
@@ -416,7 +497,7 @@ export default function AddTask() {
         </p>
 
         <button type="submit" disabled={loading} style={buttonStyle}>
-          {loading ? "Creating..." : "Create Task"}
+          {loading ? (isEdit ? "Saving..." : "Creating...") : isEdit ? "Save Changes" : "Create Task"}
         </button>
       </form>
     </div>

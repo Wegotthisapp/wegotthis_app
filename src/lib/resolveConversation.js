@@ -1,50 +1,66 @@
 // src/lib/resolveConversation.js
+//
+// Two people share ONE conversation (the DB enforces this with the unique
+// index conversations_pair_unique). Each task they talk about is attached to
+// that conversation through conversation_tasks.
 export async function resolveConversationId({ supabase, taskId, otherUserId }) {
   // 1) Current user
   const { data: userRes, error: userErr } = await supabase.auth.getUser();
   if (userErr) throw userErr;
   const user = userRes?.user;
   if (!user) throw new Error("Not authenticated");
+  if (user.id === otherUserId) throw new Error("You can't start a chat with yourself.");
 
-  // 2) Stable ordering to prevent duplicates
+  // 2) Stable ordering for new conversations
   const a = user.id;
   const b = otherUserId;
   const user_a = a < b ? a : b;
   const user_b = a < b ? b : a;
 
-  // 3) Find all conversations linked to this task, then match by user pair client-side.
-  //    We cannot use .maybeSingle() here: a task can have many conversations
-  //    (e.g. owner chatting with multiple responders), so the result is a list.
-  //    Note: preventing duplicate conversations for the same (task, user pair) under
-  //    concurrent requests requires a DB-level unique constraint on conversations
-  //    (user_a, user_b, task_id via conversation_tasks). Until that exists, concurrent
-  //    first-opens may create duplicate conversations — a safe but visible inconsistency.
-  const { data: links, error: findErr } = await supabase
-    .from("conversation_tasks")
-    .select("conversation_id, conversations!inner(id, user_a, user_b)")
-    .eq("task_id", taskId);
+  // 3) Existing conversation for this pair. Older rows may store the two
+  //    users in either order, so match both.
+  const findPairConversation = async () => {
+    const { data, error } = await supabase
+      .from("conversations")
+      .select("id")
+      .or(`and(user_a.eq.${a},user_b.eq.${b}),and(user_a.eq.${b},user_b.eq.${a})`)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data?.id ?? null;
+  };
 
-  if (findErr) throw findErr;
+  let conversationId = await findPairConversation();
 
-  const existingLink = (links || []).find(
-    (l) => l.conversations?.user_a === user_a && l.conversations?.user_b === user_b
-  );
+  // 4) First chat between these two people: create the conversation. If the
+  //    other person created it at the same moment, the unique index rejects
+  //    this insert and we use theirs.
+  if (!conversationId) {
+    const { data: convo, error: convoErr } = await supabase
+      .from("conversations")
+      .insert({ user_a, user_b })
+      .select("id")
+      .single();
 
-  if (existingLink?.conversation_id) return existingLink.conversation_id;
+    if (convoErr?.code === "23505") {
+      conversationId = await findPairConversation();
+      if (!conversationId) throw convoErr;
+    } else if (convoErr) {
+      throw convoErr;
+    } else {
+      conversationId = convo.id;
+    }
+  }
 
-  // 4) Create conversation
-  const { data: convo, error: convoErr } = await supabase
-    .from("conversations")
-    .insert({ user_a, user_b })
-    .select("id")
-    .single();
-  if (convoErr) throw convoErr;
-
-  // 5) Link to task
+  // 5) Attach this task to the conversation (no-op if already attached)
   const { error: linkErr } = await supabase
     .from("conversation_tasks")
-    .insert({ conversation_id: convo.id, task_id: taskId });
+    .upsert(
+      { conversation_id: conversationId, task_id: taskId },
+      { onConflict: "conversation_id,task_id", ignoreDuplicates: true }
+    );
   if (linkErr) throw linkErr;
 
-  return convo.id;
+  return conversationId;
 }

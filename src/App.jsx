@@ -35,6 +35,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/task/:id" element={<TaskDetails />} />
+        <Route path="/task/:id/edit" element={<ProtectedRoute><AddTask /></ProtectedRoute>} />
         <Route path="/profile/:userId" element={<PublicProfile />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/helper-setup" element={<Navigate to="/profile" replace />} />
