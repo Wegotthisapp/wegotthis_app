@@ -12,6 +12,8 @@ export default function Inbox() {
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [tab, setTab] = useState<Tab>("mine");
   const [loading, setLoading] = useState(true);
+  // When set, the inbox shows every chat with this one person.
+  const [personId, setPersonId] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -41,7 +43,9 @@ export default function Inbox() {
     return { myTasks: mine, respondedTasks: responded };
   }, [rows, user?.id]);
 
-  const active = tab === "mine" ? myTasks : respondedTasks;
+  const personRows = personId ? rows.filter((r) => r.other_user_id === personId) : [];
+  const active = personId ? personRows : tab === "mine" ? myTasks : respondedTasks;
+  const personName = personRows[0]?.other_user_name || "this person";
 
   // How many task chats you have with each person (across both tabs).
   const chatsPerPerson = useMemo(() => {
@@ -55,6 +59,7 @@ export default function Inbox() {
       <div style={styles.header}>
         <h1 style={styles.title}>Inbox</h1>
 
+        {!personId && (
         <div style={styles.tabs}>
           <button
             style={tab === "mine" ? styles.tabActive : styles.tab}
@@ -69,11 +74,23 @@ export default function Inbox() {
             Tasks I responded to
           </button>
         </div>
+        )}
       </div>
 
-      <div style={styles.subhead}>
-        {tab === "mine" ? "Chats on tasks you posted" : "Chats on tasks you responded to"}
-      </div>
+      {personId ? (
+        <div style={styles.personHeader}>
+          <button style={styles.backLink} onClick={() => setPersonId(null)}>
+            ← All chats
+          </button>
+          <div style={{ ...styles.personHeaderName, color: personColor(personId).strong }}>
+            Chats with {personName} ({personRows.length})
+          </div>
+        </div>
+      ) : (
+        <div style={styles.subhead}>
+          {tab === "mine" ? "Chats on tasks you posted" : "Chats on tasks you responded to"}
+        </div>
+      )}
 
       <div style={styles.list}>
         {loading ? (
@@ -87,6 +104,7 @@ export default function Inbox() {
               row={r}
               isMine={r.task_owner_id === user?.id}
               chatsWithPerson={chatsPerPerson.get(r.other_user_id) ?? 1}
+              onShowPerson={personId ? undefined : () => setPersonId(r.other_user_id)}
               onOpen={() =>
                 navigate(`/chat/task/${r.task_id}/user/${r.other_user_id}`)
               }
@@ -102,11 +120,13 @@ function InboxRowItem({
   row,
   isMine,
   chatsWithPerson,
+  onShowPerson,
   onOpen,
 }: {
   row: InboxRow;
   isMine: boolean;
   chatsWithPerson: number;
+  onShowPerson?: () => void;
   onOpen: () => void;
 }) {
   const tone = getTone(isMine);
@@ -116,8 +136,17 @@ function InboxRowItem({
   const unread = row.unread_count ?? 0;
 
   return (
-    <button
+    // A div, not a <button>: it contains the clickable name.
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
       style={{
         ...styles.card,
         borderColor: tone.cardBorder,
@@ -142,12 +171,24 @@ function InboxRowItem({
           </div>
 
           <div style={styles.cardBody}>
-            <div style={{ ...styles.personLine, color: color.strong }}>
-              {name}
-              {chatsWithPerson > 1 && (
-                <span style={styles.personCount}> · {chatsWithPerson} chats</span>
-              )}
-            </div>
+            {chatsWithPerson > 1 && onShowPerson ? (
+              <button
+                type="button"
+                title={`Show all ${chatsWithPerson} chats with ${name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowPerson();
+                }}
+                style={{ ...styles.personLine, ...styles.personButton, color: color.strong }}
+              >
+                {name}
+                <span style={{ ...styles.personBadge, background: color.strong }}>
+                  {chatsWithPerson}
+                </span>
+              </button>
+            ) : (
+              <div style={{ ...styles.personLine, color: color.strong }}>{name}</div>
+            )}
             <div style={styles.cardTitle}>{row.task_title}</div>
 
             <div style={{ ...styles.cardPreview, fontWeight: unread ? 700 : 400 }}>
@@ -167,7 +208,7 @@ function InboxRowItem({
           {unread > 0 && <span style={styles.unread}>{unread}</span>}
         </div>
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -330,7 +371,47 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 800,
     marginBottom: 2,
   },
-  personCount: { color: "#64748b", fontWeight: 600 },
+  personButton: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    padding: 0,
+    border: "none",
+    background: "transparent",
+    cursor: "pointer",
+    textDecoration: "underline",
+    textUnderlineOffset: 3,
+  },
+  personBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 999,
+    color: "white",
+    fontSize: 12,
+    fontWeight: 800,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "0 6px",
+    textDecoration: "none",
+  },
+  personHeader: {
+    marginTop: 12,
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    flexWrap: "wrap",
+  },
+  personHeaderName: { fontSize: 15, fontWeight: 800 },
+  backLink: {
+    padding: "6px 12px",
+    borderRadius: 999,
+    border: "1px solid #e2e8f0",
+    background: "white",
+    color: "#0f172a",
+    fontWeight: 700,
+    cursor: "pointer",
+  },
   unread: {
     minWidth: 22,
     height: 22,
