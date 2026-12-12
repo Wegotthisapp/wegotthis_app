@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions, toolsOptions } from "../lib/constants";
 
 export default function Profile() {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -458,6 +460,7 @@ export default function Profile() {
         color="#7c3aed"
         tasks={openTasks}
         emptyText="You have no open tasks."
+        onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onDone={handleTaskDone}
@@ -467,6 +470,7 @@ export default function Profile() {
         color="#2563eb"
         tasks={assignedTasks}
         emptyText="No tasks are assigned yet."
+        onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onDone={handleTaskDone}
@@ -476,6 +480,7 @@ export default function Profile() {
         color="#16a34a"
         tasks={doneTasks}
         emptyText="No tasks are marked done yet."
+        onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onDone={handleTaskDone}
@@ -485,6 +490,7 @@ export default function Profile() {
         color="#f97316"
         tasks={cancelledTasks}
         emptyText="No tasks are cancelled."
+        onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onDone={handleTaskDone}
@@ -512,6 +518,7 @@ function OwnerTasksSection({
   color,
   tasks,
   emptyText,
+  onEdit,
   onDelete,
   onCancel,
   onDone,
@@ -564,6 +571,11 @@ function OwnerTasksSection({
               </span>
             </div>
             <div style={{ marginTop: "0.6rem", display: "flex", gap: "0.5rem" }}>
+              {(task.status || "open") === "open" && (
+                <button style={smallButton} onClick={() => onEdit(task.id)}>
+                  Edit
+                </button>
+              )}
               {["open", "in_progress"].includes(task.status || "open") && (
                 <button
                   style={smallButton}
