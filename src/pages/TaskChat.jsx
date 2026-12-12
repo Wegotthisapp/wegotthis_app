@@ -3,6 +3,39 @@ import { useNavigate, useParams } from "react-router-dom";
 import { resolveConversationId } from "../lib/resolveConversation";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
+import { personColor } from "../data/inbox";
+
+// For the task owner: everyone who has a chat about this task, with how many
+// chats the owner has with each of them in total.
+async function loadResponders(taskId, meId) {
+  const { data: links, error } = await supabase
+    .from("conversation_tasks")
+    .select("conversation:conversations!conversation_tasks_conversation_id_fkey ( id, user_a, user_b )")
+    .eq("task_id", taskId);
+  if (error || !links) return [];
+
+  const convs = links
+    .map((l) => l.conversation)
+    .filter((c) => c && (c.user_a === meId || c.user_b === meId));
+  if (!convs.length) return [];
+
+  const { data: allLinks } = await supabase
+    .from("conversation_tasks")
+    .select("conversation_id")
+    .in("conversation_id", convs.map((c) => c.id));
+  const chatCount = new Map();
+  for (const l of allLinks || []) chatCount.set(l.conversation_id, (chatCount.get(l.conversation_id) || 0) + 1);
+
+  const ids = convs.map((c) => (c.user_a === meId ? c.user_b : c.user_a));
+  const { data: people } = await supabase.from("public_profiles").select("id, full_name").in("id", ids);
+  const nameById = new Map((people || []).map((p) => [p.id, p.full_name]));
+
+  return convs.map((c, i) => ({
+    id: ids[i],
+    name: nameById.get(ids[i]) || "Someone",
+    chats: chatCount.get(c.id) || 1,
+  }));
+}
 
 export default function TaskChat() {
   const { taskId, otherUserId } = useParams();
@@ -12,6 +45,7 @@ export default function TaskChat() {
   const { user: me, loading: authLoading } = useAuth();
   const [task, setTask] = useState(null);
   const [peerUserId, setPeerUserId] = useState(null);
+  const [responders, setResponders] = useState([]);
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -86,6 +120,13 @@ export default function TaskChat() {
       }
 
       setTask(taskRow);
+      if (taskRow.user_id === me.id) {
+        loadResponders(taskId, me.id).then((list) => {
+          if (!cancelled) setResponders(list);
+        });
+      } else {
+        setResponders([]);
+      }
       const resolvedPeerUserId =
         otherUserId || (taskRow.user_id !== me.id ? taskRow.user_id : null);
 
@@ -303,6 +344,62 @@ export default function TaskChat() {
             >
               Open task
             </button>
+          </div>
+        </div>
+      )}
+
+      {responders.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900, marginBottom: 8 }}>
+            {responders.length === 1 ? "1 PERSON RESPONDED" : `${responders.length} PEOPLE RESPONDED`}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {responders.map((p) => {
+              const color = personColor(p.id);
+              const active = p.id === peerUserId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    if (!active) navigate(`/chat/task/${taskId}/user/${p.id}`, { replace: true });
+                  }}
+                  title={p.chats > 1 ? `You have ${p.chats} chats with ${p.name}` : undefined}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    borderRadius: 999,
+                    border: `2px solid ${color.strong}`,
+                    background: active ? color.strong : color.soft,
+                    color: active ? "white" : color.strong,
+                    fontWeight: 800,
+                    cursor: active ? "default" : "pointer",
+                  }}
+                >
+                  {p.name}
+                  {p.chats > 1 && (
+                    <span
+                      style={{
+                        minWidth: 18,
+                        height: 18,
+                        borderRadius: 999,
+                        background: active ? "white" : color.strong,
+                        color: active ? color.strong : "white",
+                        fontSize: 11,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "0 5px",
+                      }}
+                    >
+                      {p.chats}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

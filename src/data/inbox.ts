@@ -4,6 +4,9 @@ export type InboxRow = {
   task_id: string;
   task_title: string;
   task_owner_id: string;
+  task_status: string;
+  task_finished_at: string | null; // when it was completed or cancelled
+  assigned_helper_id: string | null;
 
   conversation_id: string;
   other_user_id: string;
@@ -14,6 +17,36 @@ export type InboxRow = {
   last_message_text: string | null;
   unread_count?: number;
 };
+
+// Completed/cancelled chats stay in the main list, faded, for 24 hours, then
+// move to the archive. Old rows without a finish time go straight there.
+export const FADE_HOURS = 24;
+
+export function chatStage(row: InboxRow, now = Date.now()): "active" | "fading" | "archived" {
+  if (row.task_status !== "completed" && row.task_status !== "cancelled") return "active";
+  if (!row.task_finished_at) return "archived";
+  const age = now - Date.parse(row.task_finished_at);
+  return age < FADE_HOURS * 3600 * 1000 ? "fading" : "archived";
+}
+
+// Fixed palette, picked by a hash of the user id: the same person always
+// gets the same colour.
+const PERSON_COLORS = [
+  { strong: "#2563eb", soft: "#dbeafe" },
+  { strong: "#db2777", soft: "#fce7f3" },
+  { strong: "#059669", soft: "#d1fae5" },
+  { strong: "#d97706", soft: "#fef3c7" },
+  { strong: "#7c3aed", soft: "#ede9fe" },
+  { strong: "#dc2626", soft: "#fee2e2" },
+  { strong: "#0891b2", soft: "#cffafe" },
+  { strong: "#65a30d", soft: "#ecfccb" },
+];
+
+export function personColor(userId: string) {
+  let h = 0;
+  for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
+  return PERSON_COLORS[h % PERSON_COLORS.length];
+}
 
 export async function fetchInbox(userId: string): Promise<InboxRow[]> {
   // Explicit user filter before RLS: only fetch conversations this user is part of.
@@ -32,7 +65,7 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
     .select(
       `
       task:tasks!conversation_tasks_task_id_fkey (
-        id, title, user_id
+        id, title, user_id, status, done_at, cancelled_at, assigned_helper_id
       ),
       conversation:conversations!conversation_tasks_conversation_id_fkey (
         id, user_a, user_b
@@ -105,6 +138,9 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
       task_id: task.id,
       task_title: task.title,
       task_owner_id: task.user_id,
+      task_status: task.status || "open",
+      task_finished_at: task.done_at ?? task.cancelled_at ?? null,
+      assigned_helper_id: task.assigned_helper_id ?? null,
 
       conversation_id: conv.id,
       other_user_id: otherUserId,

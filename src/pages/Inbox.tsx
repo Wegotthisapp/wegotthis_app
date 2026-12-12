@@ -1,9 +1,62 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchInbox, type InboxRow } from "../data/inbox";
+import { chatStage, fetchInbox, personColor, type InboxRow } from "../data/inbox";
 import { useAuth } from "../auth/useAuth";
 import { useNavigate } from "react-router-dom";
 
-type Tab = "mine" | "responded";
+type Tab = "mine" | "responded" | "archive";
+type ArchiveView = "requested" | "helped" | "all";
+
+// One of my posted tasks, with everyone who answered it.
+type MyTaskGroup = {
+  task_id: string;
+  task_title: string;
+  task_status: string;
+  task_finished_at: string | null;
+  assigned_helper_id: string | null;
+  people: InboxRow[]; // one chat per person, newest first
+  last_message_at: string | null;
+  last_message_text: string | null;
+  unread: number;
+};
+
+const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
+
+function groupMyTasks(rows: InboxRow[]): MyTaskGroup[] {
+  const byTask = new Map<string, MyTaskGroup>();
+  for (const r of rows) {
+    let g = byTask.get(r.task_id);
+    if (!g) {
+      g = {
+        task_id: r.task_id,
+        task_title: r.task_title,
+        task_status: r.task_status,
+        task_finished_at: r.task_finished_at,
+        assigned_helper_id: r.assigned_helper_id,
+        people: [],
+        last_message_at: null,
+        last_message_text: null,
+        unread: 0,
+      };
+      byTask.set(r.task_id, g);
+    }
+    g.people.push(r);
+    g.unread += r.unread_count ?? 0;
+    if (time(r.last_message_at) > time(g.last_message_at)) {
+      g.last_message_at = r.last_message_at;
+      g.last_message_text = r.last_message_text;
+    }
+  }
+  for (const g of byTask.values()) {
+    g.people.sort((a, b) => time(b.last_message_at) - time(a.last_message_at));
+  }
+  return Array.from(byTask.values());
+}
+
+// Accepted tasks first, then open ones, then the fading (just finished) ones.
+function rank(status: string, fading: boolean) {
+  if (fading) return 2;
+  return status === "in_progress" ? 0 : 1;
+}
 
 export default function Inbox() {
   const { user } = useAuth();
@@ -11,8 +64,10 @@ export default function Inbox() {
 
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [tab, setTab] = useState<Tab>("mine");
+  const [archiveView, setArchiveView] = useState<ArchiveView>("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  // When set, the inbox shows every chat with this one person.
+  // When set, the list shows every current chat with this one person.
   const [personId, setPersonId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,26 +88,133 @@ export default function Inbox() {
     };
   }, [user?.id]);
 
-  const { myTasks, respondedTasks } = useMemo(() => {
-    const mine: InboxRow[] = [];
-    const responded: InboxRow[] = [];
+  const data = useMemo(() => {
+    const now = Date.now();
+    const mineCurrent: InboxRow[] = [];
+    const mineArchived: InboxRow[] = [];
+    const respondedCurrent: InboxRow[] = [];
+    const respondedArchived: InboxRow[] = [];
+
     for (const r of rows) {
-      if (r.task_owner_id === user?.id) mine.push(r);
-      else responded.push(r);
+      const archived = chatStage(r, now) === "archived";
+      if (r.task_owner_id === user?.id) (archived ? mineArchived : mineCurrent).push(r);
+      else (archived ? respondedArchived : respondedCurrent).push(r);
     }
-    return { myTasks: mine, respondedTasks: responded };
+
+    const myGroups = groupMyTasks(mineCurrent).sort((a, b) => {
+      const ra = rank(a.task_status, chatStage(a.people[0], now) === "fading");
+      const rb = rank(b.task_status, chatStage(b.people[0], now) === "fading");
+      return ra - rb || time(b.last_message_at) - time(a.last_message_at);
+    });
+
+    // On top: tasks where I was accepted as the helper.
+    const helperStatus = (r: InboxRow) =>
+      r.task_status === "in_progress" && r.assigned_helper_id !== user?.id ? "taken" : r.task_status;
+    respondedCurrent.sort((a, b) => {
+      const ra = rank(helperStatus(a), chatStage(a, now) === "fading");
+      const rb = rank(helperStatus(b), chatStage(b, now) === "fading");
+      return ra - rb || time(b.last_message_at) - time(a.last_message_at);
+    });
+
+    // How many current chats I have with each person (shown as a number).
+    const chatsPerPerson = new Map<string, number>();
+    for (const r of [...mineCurrent, ...respondedCurrent]) {
+      chatsPerPerson.set(r.other_user_id, (chatsPerPerson.get(r.other_user_id) ?? 0) + 1);
+    }
+
+    return {
+      myGroups,
+      respondedCurrent,
+      archivedGroups: groupMyTasks(mineArchived),
+      respondedArchived,
+      chatsPerPerson,
+      allCurrent: [...mineCurrent, ...respondedCurrent],
+    };
   }, [rows, user?.id]);
 
-  const personRows = personId ? rows.filter((r) => r.other_user_id === personId) : [];
-  const active = personId ? personRows : tab === "mine" ? myTasks : respondedTasks;
-  const personName = personRows[0]?.other_user_name || "this person";
+  const openChat = (taskId: string, otherUserId: string) =>
+    navigate(`/chat/task/${taskId}/user/${otherUserId}`);
 
-  // How many task chats you have with each person (across both tabs).
-  const chatsPerPerson = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of rows) m.set(r.other_user_id, (m.get(r.other_user_id) ?? 0) + 1);
-    return m;
-  }, [rows]);
+  // Open my task on the accepted helper's chat, or else the latest one.
+  const openMyTask = (g: MyTaskGroup) => {
+    const helper = g.people.find((p) => p.other_user_id === g.assigned_helper_id);
+    const target = helper ?? g.people[0];
+    openChat(g.task_id, target.other_user_id);
+  };
+
+  const q = search.trim().toLowerCase();
+  const matches = (...fields: (string | null | undefined)[]) =>
+    !q || fields.some((f) => f && f.toLowerCase().includes(q));
+
+  const renderResponded = (r: InboxRow, faded: boolean, allowPersonFilter = true) => (
+    <RespondedItem
+      key={`${r.task_id}:${r.conversation_id}`}
+      row={r}
+      faded={faded}
+      status={
+        r.task_owner_id !== user?.id && r.task_status === "in_progress" && r.assigned_helper_id !== user?.id
+          ? "taken"
+          : r.task_status
+      }
+      chatsWithPerson={data.chatsPerPerson.get(r.other_user_id) ?? 1}
+      onShowPerson={allowPersonFilter ? () => setPersonId(r.other_user_id) : undefined}
+      onOpen={() => openChat(r.task_id, r.other_user_id)}
+    />
+  );
+
+  const renderMyTask = (g: MyTaskGroup, faded: boolean) => (
+    <MyTaskItem key={g.task_id} group={g} faded={faded} onOpen={() => openMyTask(g)} />
+  );
+
+  let content: React.ReactNode;
+  if (loading) {
+    content = <div style={styles.empty}>Loading…</div>;
+  } else if (personId) {
+    const list = data.allCurrent.filter((r) => r.other_user_id === personId);
+    content = list.length ? (
+      list.map((r) => renderResponded(r, chatStage(r) === "fading", false))
+    ) : (
+      <div style={styles.empty}>No current chats with this person.</div>
+    );
+  } else if (tab === "mine") {
+    content = data.myGroups.length ? (
+      data.myGroups.map((g) => renderMyTask(g, chatStage(g.people[0]) === "fading"))
+    ) : (
+      <div style={styles.empty}>No chats on your tasks yet.</div>
+    );
+  } else if (tab === "responded") {
+    content = data.respondedCurrent.length ? (
+      data.respondedCurrent.map((r) => renderResponded(r, chatStage(r) === "fading"))
+    ) : (
+      <div style={styles.empty}>No chats on other people's tasks yet.</div>
+    );
+  } else {
+    // Archive: finished tasks, newest first, searchable.
+    type Entry = { at: number; node: React.ReactNode };
+    const entries: Entry[] = [];
+    if (archiveView !== "helped") {
+      for (const g of data.archivedGroups) {
+        const names = g.people.map((p) => p.other_user_name).join(" ");
+        if (matches(g.task_title, g.last_message_text, names))
+          entries.push({ at: time(g.task_finished_at), node: renderMyTask(g, false) });
+      }
+    }
+    if (archiveView !== "requested") {
+      for (const r of data.respondedArchived) {
+        if (matches(r.task_title, r.last_message_text, r.other_user_name))
+          entries.push({ at: time(r.task_finished_at), node: renderResponded(r, false, false) });
+      }
+    }
+    entries.sort((a, b) => b.at - a.at);
+    content = entries.length ? (
+      entries.map((e) => e.node)
+    ) : (
+      <div style={styles.empty}>{q ? "Nothing matches your search." : "The archive is empty."}</div>
+    );
+  }
+
+  const personName =
+    personId && data.allCurrent.find((r) => r.other_user_id === personId)?.other_user_name;
 
   return (
     <div style={styles.page}>
@@ -60,20 +222,23 @@ export default function Inbox() {
         <h1 style={styles.title}>Inbox</h1>
 
         {!personId && (
-        <div style={styles.tabs}>
-          <button
-            style={tab === "mine" ? styles.tabActive : styles.tab}
-            onClick={() => setTab("mine")}
-          >
-            My tasks
-          </button>
-          <button
-            style={tab === "responded" ? styles.tabActive : styles.tab}
-            onClick={() => setTab("responded")}
-          >
-            Tasks I responded to
-          </button>
-        </div>
+          <div style={styles.tabs}>
+            {(
+              [
+                ["mine", "My tasks"],
+                ["responded", "Tasks I responded to"],
+                ["archive", "Archive"],
+              ] as [Tab, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                style={tab === key ? styles.tabActive : styles.tab}
+                onClick={() => setTab(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
@@ -83,93 +248,148 @@ export default function Inbox() {
             ← All chats
           </button>
           <div style={{ ...styles.personHeaderName, color: personColor(personId).strong }}>
-            Chats with {personName} ({personRows.length})
+            Chats with {personName || "this person"}
           </div>
+        </div>
+      ) : tab === "archive" ? (
+        <div style={styles.archiveBar}>
+          <div style={styles.tabs}>
+            {(
+              [
+                ["all", "All"],
+                ["requested", "Tasks I requested"],
+                ["helped", "Tasks I helped with"],
+              ] as [ArchiveView, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                style={archiveView === key ? styles.tabActive : styles.tab}
+                onClick={() => setArchiveView(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search the archive"
+            style={styles.search}
+          />
         </div>
       ) : (
         <div style={styles.subhead}>
-          {tab === "mine" ? "Chats on tasks you posted" : "Chats on tasks you responded to"}
+          {tab === "mine"
+            ? "Tasks you posted. Accepted ones are on top; finished ones fade and move to the archive after 24 hours."
+            : "Tasks you answered. The colour shows the person — the same colour is the same person."}
         </div>
       )}
 
-      <div style={styles.list}>
-        {loading ? (
-          <div style={styles.empty}>Loading…</div>
-        ) : active.length === 0 ? (
-          <div style={styles.empty}>No chats yet.</div>
-        ) : (
-          active.map((r) => (
-            <InboxRowItem
-              key={`${r.task_id}:${r.conversation_id}`}
-              row={r}
-              isMine={r.task_owner_id === user?.id}
-              chatsWithPerson={chatsPerPerson.get(r.other_user_id) ?? 1}
-              onShowPerson={personId ? undefined : () => setPersonId(r.other_user_id)}
-              onOpen={() =>
-                navigate(`/chat/task/${r.task_id}/user/${r.other_user_id}`)
-              }
-            />
-          ))
-        )}
+      <div style={styles.list}>{content}</div>
+    </div>
+  );
+}
+
+function StatusPill({ status }: { status: string }) {
+  const map: Record<string, [string, string, string]> = {
+    in_progress: ["Accepted", "#dcfce7", "#166534"],
+    taken: ["Someone else is helping", "#f1f5f9", "#64748b"],
+    completed: ["Completed", "#e2e8f0", "#334155"],
+    cancelled: ["Cancelled", "#fee2e2", "#991b1b"],
+    open: ["Open", "#eef2ff", "#4338ca"],
+  };
+  const [label, bg, fg] = map[status] ?? map.open;
+  return <span style={{ ...styles.chip, background: bg, color: fg, borderColor: bg }}>{label}</span>;
+}
+
+function UnreadBadge({ count }: { count: number }) {
+  return count > 0 ? <span style={styles.unread}>{count}</span> : null;
+}
+
+const fadedStyle: React.CSSProperties = { opacity: 0.5, filter: "grayscale(0.8)" };
+
+function cardProps(onOpen: () => void) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    onClick: onOpen,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onOpen();
+      }
+    },
+  };
+}
+
+// "My tasks": one card per task, no person colours. The people who answered
+// are shown as tabs inside the chat.
+function MyTaskItem({
+  group,
+  faded,
+  onOpen,
+}: {
+  group: MyTaskGroup;
+  faded: boolean;
+  onOpen: () => void;
+}) {
+  const n = group.people.length;
+  return (
+    <div {...cardProps(onOpen)} style={{ ...styles.card, ...(faded ? fadedStyle : null) }}>
+      <div style={styles.cardTop}>
+        <div style={styles.cardBody}>
+          <div style={styles.cardTitle}>{group.task_title}</div>
+          <div style={styles.respondersLine}>
+            {n === 1 ? "1 person responded" : `${n} people responded`}
+          </div>
+          <div style={{ ...styles.cardPreview, fontWeight: group.unread ? 700 : 400 }}>
+            {group.last_message_text ?? "No messages yet"}
+          </div>
+          <div style={styles.cardMeta}>
+            {group.last_message_at ? new Date(group.last_message_at).toLocaleString() : "—"}
+          </div>
+        </div>
+        <div style={styles.cardSide}>
+          <StatusPill status={group.task_status} />
+          <UnreadBadge count={group.unread} />
+        </div>
       </div>
     </div>
   );
 }
 
-function InboxRowItem({
+// "Tasks I responded to": one card per chat, coloured by person.
+function RespondedItem({
   row,
-  isMine,
+  faded,
+  status,
   chatsWithPerson,
   onShowPerson,
   onOpen,
 }: {
   row: InboxRow;
-  isMine: boolean;
+  faded: boolean;
+  status: string;
   chatsWithPerson: number;
   onShowPerson?: () => void;
   onOpen: () => void;
 }) {
-  const tone = getTone(isMine);
-  // Same person = same colour in every chat, so it's easy to spot at a glance.
   const color = personColor(row.other_user_id);
   const name = row.other_user_name || "Someone";
   const unread = row.unread_count ?? 0;
 
   return (
-    // A div, not a <button>: it contains the clickable name.
     <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
+      {...cardProps(onOpen)}
       style={{
         ...styles.card,
-        borderColor: tone.cardBorder,
         boxShadow: `inset 5px 0 0 ${color.strong}`,
+        ...(faded ? fadedStyle : null),
       }}
     >
       <div style={styles.cardTop}>
         <div style={{ display: "flex", gap: 12, minWidth: 0 }}>
-          <div
-            style={{
-              ...styles.avatar,
-              background: color.soft,
-              color: color.strong,
-              borderColor: color.strong,
-            }}
-          >
-            {row.other_user_avatar ? (
-              <img src={row.other_user_avatar} alt="" style={styles.avatarImg} />
-            ) : (
-              name.charAt(0).toUpperCase()
-            )}
-          </div>
-
+          <Avatar name={name} url={row.other_user_avatar} color={color} />
           <div style={styles.cardBody}>
             {chatsWithPerson > 1 && onShowPerson ? (
               <button
@@ -190,61 +410,36 @@ function InboxRowItem({
               <div style={{ ...styles.personLine, color: color.strong }}>{name}</div>
             )}
             <div style={styles.cardTitle}>{row.task_title}</div>
-
             <div style={{ ...styles.cardPreview, fontWeight: unread ? 700 : 400 }}>
               {row.last_message_text ?? "No messages yet"}
             </div>
-
             <div style={styles.cardMeta}>
-              {row.last_message_at
-                ? new Date(row.last_message_at).toLocaleString()
-                : "—"}
+              {row.last_message_at ? new Date(row.last_message_at).toLocaleString() : "—"}
             </div>
           </div>
         </div>
-
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-          <TaskChip isMine={isMine} />
-          {unread > 0 && <span style={styles.unread}>{unread}</span>}
+        <div style={styles.cardSide}>
+          <StatusPill status={status} />
+          <UnreadBadge count={unread} />
         </div>
       </div>
     </div>
   );
 }
 
-// Fixed palette, picked by a hash of the user id: stable across sessions.
-const PERSON_COLORS = [
-  { strong: "#2563eb", soft: "#dbeafe" },
-  { strong: "#db2777", soft: "#fce7f3" },
-  { strong: "#059669", soft: "#d1fae5" },
-  { strong: "#d97706", soft: "#fef3c7" },
-  { strong: "#7c3aed", soft: "#ede9fe" },
-  { strong: "#dc2626", soft: "#fee2e2" },
-  { strong: "#0891b2", soft: "#cffafe" },
-  { strong: "#65a30d", soft: "#ecfccb" },
-];
-
-function personColor(userId: string) {
-  let h = 0;
-  for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
-  return PERSON_COLORS[h % PERSON_COLORS.length];
-}
-
-function TaskChip({ isMine }: { isMine: boolean }) {
-  const label = isMine ? "My request" : "Request";
-  const tone = getTone(isMine);
-
+function Avatar({
+  name,
+  url,
+  color,
+}: {
+  name: string;
+  url: string | null;
+  color: { strong: string; soft: string };
+}) {
   return (
-    <span
-      style={{
-        ...styles.chip,
-        background: tone.chipBg,
-        borderColor: tone.chipBorder,
-        color: tone.chipText,
-      }}
-    >
-      {label}
-    </span>
+    <div style={{ ...styles.avatar, background: color.soft, color: color.strong, borderColor: color.strong }}>
+      {url ? <img src={url} alt="" style={styles.avatarImg} /> : name.charAt(0).toUpperCase()}
+    </div>
   );
 }
 
@@ -279,7 +474,8 @@ const styles: Record<string, React.CSSProperties> = {
   tabs: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: 4,
+    flexWrap: "wrap",
     background: "rgba(255,255,255,0.9)",
     border: "1px solid #e2e8f0",
     borderRadius: 999,
@@ -304,6 +500,20 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
     cursor: "pointer",
   },
+  archiveBar: {
+    marginTop: 12,
+    display: "flex",
+    gap: 12,
+    flexWrap: "wrap",
+    alignItems: "center",
+  },
+  search: {
+    flex: "1 1 200px",
+    padding: "9px 14px",
+    borderRadius: 999,
+    border: "1px solid #e2e8f0",
+    fontSize: 14,
+  },
   list: {
     marginTop: 16,
     display: "flex",
@@ -319,20 +529,26 @@ const styles: Record<string, React.CSSProperties> = {
   },
   card: {
     width: "100%",
+    boxSizing: "border-box",
     textAlign: "left",
     borderRadius: 16,
     border: "1px solid #e2e8f0",
     background: "white",
     padding: 16,
-    boxShadow: "0 10px 20px rgba(15, 23, 42, 0.06)",
     cursor: "pointer",
-    transition: "transform 150ms ease, box-shadow 150ms ease",
+    transition: "opacity 150ms ease",
   },
   cardTop: {
     display: "flex",
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: 12,
+  },
+  cardSide: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-end",
+    gap: 8,
   },
   cardBody: {
     minWidth: 0,
@@ -345,12 +561,32 @@ const styles: Record<string, React.CSSProperties> = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  respondersLine: {
+    marginTop: 4,
+    fontSize: 13,
+    color: "#64748b",
+    fontWeight: 600,
+  },
   cardPreview: {
     marginTop: 6,
     color: "#475569",
     fontSize: 14,
     overflow: "hidden",
     textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  cardMeta: {
+    marginTop: 8,
+    color: "#94a3b8",
+    fontSize: 12,
+    fontWeight: 600,
+  },
+  chip: {
+    borderRadius: 999,
+    border: "1px solid",
+    fontSize: 12,
+    fontWeight: 800,
+    padding: "5px 10px",
     whiteSpace: "nowrap",
   },
   avatar: {
@@ -379,8 +615,6 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     background: "transparent",
     cursor: "pointer",
-    textDecoration: "underline",
-    textUnderlineOffset: 3,
   },
   personBadge: {
     minWidth: 20,
@@ -393,7 +627,6 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     padding: "0 6px",
-    textDecoration: "none",
   },
   personHeader: {
     marginTop: 12,
@@ -425,41 +658,4 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     padding: "0 6px",
   },
-  cardMeta: {
-    marginTop: 8,
-    color: "#94a3b8",
-    fontSize: 12,
-    fontWeight: 600,
-  },
-  chip: {
-    borderRadius: 999,
-    border: "1px solid #cbd5f5",
-    background: "#eef2ff",
-    color: "#4338ca",
-    fontSize: 12,
-    fontWeight: 800,
-    padding: "6px 10px",
-    whiteSpace: "nowrap",
-  },
 };
-
-function getTone(isMine: boolean) {
-  if (isMine) {
-    return {
-      cardBg: "#ffffff",
-      cardBorder: "#ede9fe",
-      chipBg: "#ede9fe",
-      chipBorder: "#ddd6fe",
-      chipText: "#6d28d9",
-      strip: "#c4b5fd",
-    };
-  }
-  return {
-    cardBg: "#ffffff",
-    cardBorder: "#bfdbfe",
-    chipBg: "#dbeafe",
-    chipBorder: "#93c5fd",
-    chipText: "#1d4ed8",
-    strip: "#38bdf8",
-  };
-}
