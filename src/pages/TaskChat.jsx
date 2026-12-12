@@ -19,11 +19,14 @@ export default function TaskChat() {
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState("");
 
+  // Each task has its own chat: the two people share one conversation row,
+  // but only this task's messages are shown here.
   async function loadMessages(currentConversationId) {
     const { data, error } = await supabase
       .from("messages")
-      .select("id, conversation_id, sender_id, receiver_id, body, content, created_at, read_at")
+      .select("id, conversation_id, task_id, sender_id, receiver_id, body, content, created_at, read_at")
       .eq("conversation_id", currentConversationId)
+      .eq("task_id", taskId)
       .order("created_at", { ascending: true });
 
     if (error) {
@@ -149,7 +152,7 @@ export default function TaskChat() {
         body,
         type: "text",
       })
-      .select("id, conversation_id, sender_id, receiver_id, body, content, created_at, read_at")
+      .select("id, conversation_id, task_id, sender_id, receiver_id, body, content, created_at, read_at")
       .single();
 
     if (msgErr) {
@@ -177,6 +180,7 @@ export default function TaskChat() {
       .from("messages")
       .update({ read_at: new Date().toISOString() })
       .eq("conversation_id", conversationId)
+      .eq("task_id", taskId)
       .eq("receiver_id", me.id)
       .is("read_at", null);
   }
@@ -187,7 +191,7 @@ export default function TaskChat() {
     markThreadRead();
 
     const channel = supabase
-      .channel(`messages:conversation:${conversationId}`)
+      .channel(`messages:conversation:${conversationId}:task:${taskId}`)
       .on(
         "postgres_changes",
         {
@@ -198,6 +202,7 @@ export default function TaskChat() {
         },
         (payload) => {
           const msg = payload.new;
+          if (msg.task_id !== taskId) return; // a message about another task
           appendMessage(msg);
           if (msg.sender_id !== me.id) markThreadRead();
         }
@@ -207,7 +212,7 @@ export default function TaskChat() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [conversationId, me?.id]);
+  }, [conversationId, me?.id, taskId]);
 
   if (!me && !authLoading) {
     return (
@@ -230,7 +235,7 @@ export default function TaskChat() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
           <h2 style={{ margin: 0, color: "#111827" }}>Chat</h2>
-          <div style={{ color: "#475569", marginTop: 6 }}>Direct task conversation.</div>
+          <div style={{ color: "#475569", marginTop: 6 }}>Chat about this task only.</div>
         </div>
 
         <button

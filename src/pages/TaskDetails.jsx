@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
+import { MapContainer, TileLayer, Circle } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import { APPROX_RADIUS_M } from "../lib/geo";
 
 const formatDistance = (maxDistanceKm) => {
   if (maxDistanceKm == null) return "Distance not specified";
@@ -193,22 +196,33 @@ export default function TaskDetails() {
             <span>{distanceLabel}</span>
           </div>
 
-          <div
-            style={{
-              marginTop: 12,
-              border: "1px dashed #ccc",
-              borderRadius: 12,
-              padding: 12,
-              opacity: 0.9,
-            }}
-          >
-            <strong>Map preview</strong>
-            <div style={{ fontSize: 14, marginTop: 6, opacity: 0.8 }}>
-              {task.location_lat && task.location_lng
-                ? `Coordinates: ${task.location_lat}, ${task.location_lng} (render map here)`
-                : "No coordinates saved yet."}
+          {task.location_lat != null && task.location_lng != null ? (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ height: 220, borderRadius: 12, overflow: "hidden", border: "1px solid #eee" }}>
+                <MapContainer
+                  center={[task.location_lat, task.location_lng]}
+                  zoom={15}
+                  scrollWheelZoom={false}
+                  style={{ height: "100%", width: "100%" }}
+                >
+                  <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  />
+                  <Circle
+                    center={[task.location_lat, task.location_lng]}
+                    radius={APPROX_RADIUS_M * 1.5}
+                    pathOptions={{ color: "#2563eb", fillOpacity: 0.2 }}
+                  />
+                </MapContainer>
+              </div>
+              <div style={{ fontSize: 13, opacity: 0.7, marginTop: 6 }}>
+                Approximate area. The exact address is shared in the chat.
+              </div>
             </div>
-          </div>
+          ) : (
+            <div style={{ marginTop: 12, fontSize: 14, opacity: 0.7 }}>No location set.</div>
+          )}
         </div>
 
         {/* Right: Poster */}

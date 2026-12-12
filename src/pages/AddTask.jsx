@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions, toolsOptions } from "../lib/constants";
 import { useAuth } from "../auth/useAuth";
 import { postApi } from "../lib/apiBase";
+import LocationPicker from "../components/LocationPicker";
+import { roundCoord } from "../lib/geo";
 
 const formatSuggestedPrice = (min, max, currency) => {
   const cur = currency || "EUR";
@@ -42,9 +43,6 @@ export default function AddTask() {
   const [locationLat, setLocationLat] = useState("");
   const [locationLng, setLocationLng] = useState("");
   const [locationLabel, setLocationLabel] = useState(""); // saved to location_text
-  const [locating, setLocating] = useState(false);
-  const [locationError, setLocationError] = useState("");
-  const [showManualCoords, setShowManualCoords] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [loadingTask, setLoadingTask] = useState(isEdit);
@@ -202,8 +200,9 @@ export default function AddTask() {
         ? Math.max(0, distanceUnit === "m" ? distanceNumber / 1000 : distanceNumber)
         : null;
 
-    const locationLatNumber = locationLat !== "" ? Number(locationLat) : null;
-    const locationLngNumber = locationLng !== "" ? Number(locationLng) : null;
+    // Approximate only (~100 m); the database rounds again.
+    const locationLatNumber = roundCoord(locationLat);
+    const locationLngNumber = roundCoord(locationLng);
 
     const fields = {
       title,
@@ -272,8 +271,6 @@ export default function AddTask() {
     setLocationLat("");
     setLocationLng("");
     setLocationLabel("");
-    setLocationError("");
-    setShowManualCoords(false);
 
     navigate("/tasks");
   };
@@ -395,81 +392,17 @@ export default function AddTask() {
           </p>
         )}
 
-        {/* LOCATION */}
-        <div style={sectionStyle}>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={async () => {
-                setLocating(true);
-                setLocationError("");
-                try {
-                  const pos = await Geolocation.getCurrentPosition();
-                  const { latitude, longitude } = pos.coords;
-                  setLocationLat(latitude.toFixed(6));
-                  setLocationLng(longitude.toFixed(6));
-                  setShowManualCoords(false);
-                } catch (err) {
-                  setLocationError(err?.message || "Could not get location.");
-                } finally {
-                  setLocating(false);
-                }
-              }}
-              style={primaryGhostButton}
-              disabled={locating}
-            >
-              {locating ? "Getting location…" : "Use my current location"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowManualCoords((prev) => !prev)}
-              style={secondaryGhostButton}
-            >
-              {showManualCoords ? "Hide manual coordinates" : "Enter coords manually"}
-            </button>
-          </div>
-
-          {locationError && <p style={{ color: "#b91c1c", margin: "0.25rem 0 0 0" }}>{locationError}</p>}
-
-          {locationLat && locationLng && (
-            <p style={{ margin: "0.35rem 0 0 0", color: "#0f172a" }}>
-              Using coordinates: {locationLat}, {locationLng}
-            </p>
-          )}
-
-          <label style={{ marginTop: "0.5rem", display: "block" }}>
-            Location (city/area, optional):
-            <input
-              type="text"
-              placeholder="e.g. Milan city center"
-              value={locationLabel}
-              onChange={(e) => setLocationLabel(e.target.value)}
-              style={{ ...inputStyle, marginTop: "0.35rem" }}
-            />
-          </label>
-
-          {showManualCoords && (
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.5rem" }}>
-              <input
-                type="number"
-                step="0.000001"
-                placeholder="Latitude"
-                value={locationLat}
-                onChange={(e) => setLocationLat(e.target.value)}
-                style={{ ...inputStyle, flex: 1 }}
-              />
-              <input
-                type="number"
-                step="0.000001"
-                placeholder="Longitude"
-                value={locationLng}
-                onChange={(e) => setLocationLng(e.target.value)}
-                style={{ ...inputStyle, flex: 1 }}
-              />
-            </div>
-          )}
-        </div>
+        {/* LOCATION (approximate only) */}
+        <LocationPicker
+          lat={locationLat}
+          lng={locationLng}
+          label={locationLabel}
+          onChange={({ lat, lng, label }) => {
+            setLocationLat(lat != null ? String(lat) : "");
+            setLocationLng(lng != null ? String(lng) : "");
+            setLocationLabel(label || "");
+          }}
+        />
 
         {/* DISTANCE */}
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -521,32 +454,5 @@ const aiButtonStyle = {
   fontWeight: 600,
 };
 
-const sectionStyle = {
-  border: "1px solid #e2e8f0",
-  borderRadius: "10px",
-  padding: "0.75rem",
-  backgroundColor: "#f8fafc",
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.35rem",
-};
 
-const primaryGhostButton = {
-  padding: "0.6rem 0.9rem",
-  borderRadius: "8px",
-  border: "1px solid #1d4ed8",
-  backgroundColor: "white",
-  color: "#1d4ed8",
-  cursor: "pointer",
-  fontWeight: 600,
-};
 
-const secondaryGhostButton = {
-  padding: "0.6rem 0.9rem",
-  borderRadius: "8px",
-  border: "1px solid #cbd5e1",
-  backgroundColor: "white",
-  color: "#0f172a",
-  cursor: "pointer",
-  fontWeight: 500,
-};

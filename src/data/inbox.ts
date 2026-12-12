@@ -7,6 +7,8 @@ export type InboxRow = {
 
   conversation_id: string;
   other_user_id: string;
+  other_user_name: string | null;
+  other_user_avatar: string | null;
 
   last_message_at: string | null;
   last_message_text: string | null;
@@ -41,48 +43,63 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
 
   if (ctErr) throw ctErr;
 
-  const conversationIds = (ctRows ?? [])
-    .map((r: any) => r.conversation?.id)
-    .filter(Boolean);
+  // A row's task can be missing if it was deleted or is no longer visible.
+  const visibleRows = (ctRows ?? []).filter((r: any) => r.task && r.conversation);
 
-  // Fetch the latest message for each conversation individually.
-  // This avoids loading an unbounded number of messages client-side just to find
-  // the most recent one per thread.
-  const msgResults = await Promise.all(
-    conversationIds.map((convId) =>
+  // Each task has its own chat, so the preview is the latest message about
+  // that task between these two people.
+  const lastResults = await Promise.all(
+    visibleRows.map((r: any) =>
       supabase
         .from("messages")
-        .select("conversation_id, created_at, content, body")
-        .eq("conversation_id", convId)
+        .select("created_at, content, body")
+        .eq("conversation_id", r.conversation.id)
+        .eq("task_id", r.task.id)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle()
     )
   );
 
-  const lastByConversation = new Map<
-    string,
-    { created_at: string; content: string | null }
-  >();
+  // Unread messages for me, counted per task chat.
+  const { data: unreadRows } = await supabase
+    .from("messages")
+    .select("conversation_id, task_id")
+    .eq("receiver_id", userId)
+    .is("read_at", null)
+    .in("conversation_id", convIds);
 
-  for (const { data } of msgResults) {
-    if (data) {
-      lastByConversation.set(data.conversation_id, {
-        created_at: data.created_at,
-        content: data.body ?? data.content ?? null,
-      });
+  const unreadByChat = new Map<string, number>();
+  for (const m of unreadRows ?? []) {
+    const key = `${m.conversation_id}:${m.task_id}`;
+    unreadByChat.set(key, (unreadByChat.get(key) ?? 0) + 1);
+  }
+
+  // Names of the other people (public fields only).
+  const otherIds = Array.from(
+    new Set(
+      visibleRows.map((r: any) =>
+        r.conversation.user_a === userId ? r.conversation.user_b : r.conversation.user_a
+      )
+    )
+  );
+  const names = new Map<string, { name: string | null; avatar: string | null }>();
+  if (otherIds.length) {
+    const { data: people } = await supabase
+      .from("public_profiles")
+      .select("id, full_name, avatar_url")
+      .in("id", otherIds);
+    for (const p of people ?? []) {
+      names.set(p.id, { name: p.full_name ?? null, avatar: p.avatar_url ?? null });
     }
   }
 
-  // A row's task can be missing if it was deleted or is no longer visible.
-  const visibleRows = (ctRows ?? []).filter((r: any) => r.task && r.conversation);
-
-  const rows: InboxRow[] = visibleRows.map((r: any) => {
+  const rows: InboxRow[] = visibleRows.map((r: any, i: number) => {
     const conv = r.conversation;
     const task = r.task;
     const otherUserId = conv.user_a === userId ? conv.user_b : conv.user_a;
-
-    const last = lastByConversation.get(conv.id) ?? null;
+    const last = lastResults[i]?.data ?? null;
+    const person = names.get(otherUserId);
 
     return {
       task_id: task.id,
@@ -91,9 +108,12 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
 
       conversation_id: conv.id,
       other_user_id: otherUserId,
+      other_user_name: person?.name ?? null,
+      other_user_avatar: person?.avatar ?? null,
 
       last_message_at: last?.created_at ?? null,
-      last_message_text: last?.content ?? null,
+      last_message_text: last ? last.body ?? last.content ?? null : null,
+      unread_count: unreadByChat.get(`${conv.id}:${task.id}`) ?? 0,
     };
   });
 

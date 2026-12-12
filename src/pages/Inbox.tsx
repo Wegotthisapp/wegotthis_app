@@ -43,6 +43,13 @@ export default function Inbox() {
 
   const active = tab === "mine" ? myTasks : respondedTasks;
 
+  // How many task chats you have with each person (across both tabs).
+  const chatsPerPerson = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r.other_user_id, (m.get(r.other_user_id) ?? 0) + 1);
+    return m;
+  }, [rows]);
+
   return (
     <div style={styles.page}>
       <div style={styles.header}>
@@ -79,6 +86,7 @@ export default function Inbox() {
               key={`${r.task_id}:${r.conversation_id}`}
               row={r}
               isMine={r.task_owner_id === user?.id}
+              chatsWithPerson={chatsPerPerson.get(r.other_user_id) ?? 1}
               onOpen={() =>
                 navigate(`/chat/task/${r.task_id}/user/${r.other_user_id}`)
               }
@@ -93,13 +101,19 @@ export default function Inbox() {
 function InboxRowItem({
   row,
   isMine,
+  chatsWithPerson,
   onOpen,
 }: {
   row: InboxRow;
   isMine: boolean;
+  chatsWithPerson: number;
   onOpen: () => void;
 }) {
   const tone = getTone(isMine);
+  // Same person = same colour in every chat, so it's easy to spot at a glance.
+  const color = personColor(row.other_user_id);
+  const name = row.other_user_name || "Someone";
+  const unread = row.unread_count ?? 0;
 
   return (
     <button
@@ -107,28 +121,72 @@ function InboxRowItem({
       style={{
         ...styles.card,
         borderColor: tone.cardBorder,
-        boxShadow: `inset 4px 0 0 ${tone.strip}`,
+        boxShadow: `inset 5px 0 0 ${color.strong}`,
       }}
     >
       <div style={styles.cardTop}>
-        <div style={styles.cardBody}>
-          <div style={styles.cardTitle}>{row.task_title}</div>
-
-          <div style={styles.cardPreview}>
-            {row.last_message_text ?? "No messages yet"}
+        <div style={{ display: "flex", gap: 12, minWidth: 0 }}>
+          <div
+            style={{
+              ...styles.avatar,
+              background: color.soft,
+              color: color.strong,
+              borderColor: color.strong,
+            }}
+          >
+            {row.other_user_avatar ? (
+              <img src={row.other_user_avatar} alt="" style={styles.avatarImg} />
+            ) : (
+              name.charAt(0).toUpperCase()
+            )}
           </div>
 
-          <div style={styles.cardMeta}>
-            {row.last_message_at
-              ? new Date(row.last_message_at).toLocaleString()
-              : "—"}
+          <div style={styles.cardBody}>
+            <div style={{ ...styles.personLine, color: color.strong }}>
+              {name}
+              {chatsWithPerson > 1 && (
+                <span style={styles.personCount}> · {chatsWithPerson} chats</span>
+              )}
+            </div>
+            <div style={styles.cardTitle}>{row.task_title}</div>
+
+            <div style={{ ...styles.cardPreview, fontWeight: unread ? 700 : 400 }}>
+              {row.last_message_text ?? "No messages yet"}
+            </div>
+
+            <div style={styles.cardMeta}>
+              {row.last_message_at
+                ? new Date(row.last_message_at).toLocaleString()
+                : "—"}
+            </div>
           </div>
         </div>
 
-        <TaskChip isMine={isMine} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+          <TaskChip isMine={isMine} />
+          {unread > 0 && <span style={styles.unread}>{unread}</span>}
+        </div>
       </div>
     </button>
   );
+}
+
+// Fixed palette, picked by a hash of the user id: stable across sessions.
+const PERSON_COLORS = [
+  { strong: "#2563eb", soft: "#dbeafe" },
+  { strong: "#db2777", soft: "#fce7f3" },
+  { strong: "#059669", soft: "#d1fae5" },
+  { strong: "#d97706", soft: "#fef3c7" },
+  { strong: "#7c3aed", soft: "#ede9fe" },
+  { strong: "#dc2626", soft: "#fee2e2" },
+  { strong: "#0891b2", soft: "#cffafe" },
+  { strong: "#65a30d", soft: "#ecfccb" },
+];
+
+function personColor(userId: string) {
+  let h = 0;
+  for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
+  return PERSON_COLORS[h % PERSON_COLORS.length];
 }
 
 function TaskChip({ isMine }: { isMine: boolean }) {
@@ -253,6 +311,38 @@ const styles: Record<string, React.CSSProperties> = {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    flexShrink: 0,
+    borderRadius: "50%",
+    border: "2px solid",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontWeight: 800,
+    overflow: "hidden",
+  },
+  avatarImg: { width: "100%", height: "100%", objectFit: "cover" },
+  personLine: {
+    fontSize: 13,
+    fontWeight: 800,
+    marginBottom: 2,
+  },
+  personCount: { color: "#64748b", fontWeight: 600 },
+  unread: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 999,
+    background: "#ef4444",
+    color: "white",
+    fontSize: 12,
+    fontWeight: 800,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "0 6px",
   },
   cardMeta: {
     marginTop: 8,
