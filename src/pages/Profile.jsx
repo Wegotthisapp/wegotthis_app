@@ -242,7 +242,7 @@ export default function Profile() {
     }
     const iso = until ? until.toISOString() : null;
     setAvailabilityNotice("");
-    const { error } = await supabase.from("profiles").update({ available_until: iso }).eq("id", userId);
+    const { error } = await supabase.rpc("save_my_profile", { p: { available_until: iso } });
     if (error) {
       setAvailabilityNotice("Couldn't save: " + error.message);
       return;
@@ -286,22 +286,14 @@ export default function Profile() {
       notify_matches: notifyMatches,
     };
 
-    // Update, not upsert: users may not change their profile id, and an
-    // upsert's update part rewrites every sent column including id.
+    // Saved through a database function that only changes your own row and
+    // only ordinary fields (see supabase/save_my_profile.sql).
     const { id: _id, ...fields } = updates;
-    let { data: saved, error } = await supabase
-      .from("profiles")
-      .update(fields)
-      .eq("id", user.id)
-      .select("id");
-
-    // No row yet (normally created at signup): create it.
-    if (!error && (!saved || saved.length === 0)) {
-      ({ error } = await supabase.from("profiles").insert(updates));
-    }
+    const { error } = await supabase.rpc("save_my_profile", { p: fields });
 
     if (error) {
-      setError(error.message);
+      // Keep the form on screen so nothing typed is lost.
+      alert("Couldn't save your profile: " + error.message);
     } else {
       window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
       alert("✅ Profile saved!");
