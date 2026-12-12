@@ -74,7 +74,10 @@ export async function fetchInbox(userId: string): Promise<InboxRow[]> {
     }
   }
 
-  const rows: InboxRow[] = (ctRows ?? []).map((r: any) => {
+  // A row's task can be missing if it was deleted or is no longer visible.
+  const visibleRows = (ctRows ?? []).filter((r: any) => r.task && r.conversation);
+
+  const rows: InboxRow[] = visibleRows.map((r: any) => {
     const conv = r.conversation;
     const task = r.task;
     const otherUserId = conv.user_a === userId ? conv.user_b : conv.user_a;
