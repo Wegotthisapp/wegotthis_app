@@ -18,5 +18,7 @@ export const toolsOptions = [
   "Ladder",
   "Screwdriver",
   "Gloves",
+  "Car",
+  "Bike",
   "Other"
 ];
