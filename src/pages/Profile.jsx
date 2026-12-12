@@ -286,7 +286,19 @@ export default function Profile() {
       notify_matches: notifyMatches,
     };
 
-    const { error } = await supabase.from("profiles").upsert(updates, { onConflict: "id" });
+    // Update, not upsert: users may not change their profile id, and an
+    // upsert's update part rewrites every sent column including id.
+    const { id: _id, ...fields } = updates;
+    let { data: saved, error } = await supabase
+      .from("profiles")
+      .update(fields)
+      .eq("id", user.id)
+      .select("id");
+
+    // No row yet (normally created at signup): create it.
+    if (!error && (!saved || saved.length === 0)) {
+      ({ error } = await supabase.from("profiles").insert(updates));
+    }
 
     if (error) {
       setError(error.message);
