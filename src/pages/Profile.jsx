@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions, toolsOptions } from "../lib/constants";
+import LocationPicker from "../components/LocationPicker";
+import { PROFILE_SAVED_EVENT } from "../components/MatchNotifier";
+import { HELPER_TRAITS, RADIUS_CHOICES } from "../lib/matching";
+import { roundCoord } from "../lib/geo";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -15,6 +19,12 @@ export default function Profile() {
   const [helperTools, setHelperTools] = useState([]);
   const [maxRadiusKm, setMaxRadiusKm] = useState(5);
   const [customTool, setCustomTool] = useState("");
+  const [helperLat, setHelperLat] = useState(null);
+  const [helperLng, setHelperLng] = useState(null);
+  const [helperTraits, setHelperTraits] = useState([]);
+  const [notifyMatches, setNotifyMatches] = useState(true);
+  const [availableUntil, setAvailableUntil] = useState(null);
+  const [availabilityNotice, setAvailabilityNotice] = useState("");
   const [availabilityText, setAvailabilityText] = useState("");
   const [availableGeneral, setAvailableGeneral] = useState(false);
   const [timeSlots, setTimeSlots] = useState({
@@ -53,7 +63,7 @@ export default function Profile() {
       const { data, error } = await supabase
         .from("profiles")
         .select(
-          "full_name, avatar_url, helper_categories, helper_tools, max_radius_km, availability, is_professional, rating_as_helper, num_helper_reviews"
+          "full_name, avatar_url, helper_categories, helper_tools, max_radius_km, availability, is_professional, rating_as_helper, num_helper_reviews, helper_lat, helper_lng, helper_traits, notify_matches, available_until"
         )
         .eq("id", user.id)
         .maybeSingle();
@@ -75,6 +85,11 @@ export default function Profile() {
           weekends: availability.weekends,
         });
         setIsProfessional(Boolean(data.is_professional));
+        setHelperLat(data.helper_lat ?? null);
+        setHelperLng(data.helper_lng ?? null);
+        setHelperTraits(data.helper_traits || []);
+        setNotifyMatches(data.notify_matches !== false);
+        setAvailableUntil(data.available_until ?? null);
         setRating(data.rating_as_helper || 0);
         setNumReviews(data.num_helper_reviews || 0);
       }
@@ -217,6 +232,26 @@ export default function Profile() {
     ...helperTools.filter((tool) => !toolsOptions.includes(tool)),
   ];
 
+  // "Just this time" availability is saved right away, without the main Save.
+  const saveAvailableNow = async (value) => {
+    let until = null;
+    if (typeof value === "number") until = new Date(Date.now() + value * 3600 * 1000);
+    if (value === "today") {
+      until = new Date();
+      until.setHours(23, 59, 0, 0);
+    }
+    const iso = until ? until.toISOString() : null;
+    setAvailabilityNotice("");
+    const { error } = await supabase.rpc("save_my_profile", { p: { available_until: iso } });
+    if (error) {
+      setAvailabilityNotice("Couldn't save: " + error.message);
+      return;
+    }
+    setAvailableUntil(iso);
+    setAvailabilityNotice(iso ? "Saved — you're marked as available." : "Saved — back to your regular times.");
+    window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -245,13 +280,22 @@ export default function Profile() {
         note: availabilityText.trim(),
       },
       is_professional: isProfessional,
+      helper_lat: roundCoord(helperLat),
+      helper_lng: roundCoord(helperLng),
+      helper_traits: helperTraits,
+      notify_matches: notifyMatches,
     };
 
-    const { error } = await supabase.from("profiles").upsert(updates, { onConflict: "id" });
+    // Saved through a database function that only changes your own row and
+    // only ordinary fields (see supabase/save_my_profile.sql).
+    const { id: _id, ...fields } = updates;
+    const { error } = await supabase.rpc("save_my_profile", { p: fields });
 
     if (error) {
-      setError(error.message);
+      // Keep the form on screen so nothing typed is lost.
+      alert("Couldn't save your profile: " + error.message);
     } else {
+      window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
       alert("✅ Profile saved!");
     }
 
@@ -388,19 +432,113 @@ export default function Profile() {
           </div>
         </div>
 
-        <label>
-          Max radius you can travel (km):
-          <input
-            type="number"
-            min="0"
-            step="1"
-            value={maxRadiusKm}
-            onChange={(e) => setMaxRadiusKm(e.target.value)}
-            style={inputStyle}
-          />
-        </label>
+        {/* GET MATCHED: where, how far, what you're fine with, when */}
+        <div id="get-matched" style={matchCard}>
+          <h3 style={{ margin: 0 }}>Get matched with nearby requests</h3>
+          <p style={{ margin: 0, color: "#475569", fontSize: 14 }}>
+            When someone near you posts a request that fits you, it shows up on your home page and
+            pops up while you have the app open.
+          </p>
 
-        <label className="field-label">Availability</label>
+          <LocationPicker
+            lat={helperLat}
+            lng={helperLng}
+            label=""
+            showLabel={false}
+            radiusKm={Number(maxRadiusKm) || 0}
+            title="Where do you help from?"
+            hint="Pick an approximate spot (home, work, your neighbourhood). Only you can see it, and it is rounded to about 100 m."
+            onChange={({ lat, lng }) => {
+              setHelperLat(lat);
+              setHelperLng(lng);
+            }}
+          />
+
+          <div>
+            <label className="field-label">How far will you go?</label>
+            <div style={chipContainer}>
+              {RADIUS_CHOICES.map((km) => (
+                <button
+                  type="button"
+                  key={km}
+                  onClick={() => setMaxRadiusKm(km)}
+                  className={`chip ${Number(maxRadiusKm) === km ? "chip--selected" : "chip--unselected"}`}
+                >
+                  {km} km
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">You're fine with…</label>
+            <div style={chipContainer}>
+              {HELPER_TRAITS.map(({ key, label }) => (
+                <button
+                  type="button"
+                  key={key}
+                  onClick={() => toggleChip(key, setHelperTraits, helperTraits)}
+                  className={`chip ${helperTraits.includes(key) ? "chip--selected" : "chip--unselected"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">Available right now (just this time)</label>
+            <div style={{ fontSize: 13, color: "#475569", marginBottom: 6 }}>
+              {availableUntil && Date.parse(availableUntil) > Date.now()
+                ? `You're available until ${new Date(availableUntil).toLocaleString([], {
+                    weekday: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}. New matching requests will pop up even outside your usual times.`
+                : "Your regular times below always apply. Use this when you're free outside them."}
+            </div>
+            <div style={chipContainer}>
+              {[
+                ["For 2 hours", 2],
+                ["For 4 hours", 4],
+                ["Rest of today", "today"],
+                ["Off", null],
+              ].map(([label, value]) => (
+                <button
+                  type="button"
+                  key={label}
+                  onClick={() => saveAvailableNow(value)}
+                  className="chip chip--unselected"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {availabilityNotice && (
+              <div style={{ fontSize: 13, color: "#166534", marginTop: 6 }}>{availabilityNotice}</div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input
+              id="notify-matches"
+              type="checkbox"
+              checked={notifyMatches}
+              onChange={(e) => {
+                setNotifyMatches(e.target.checked);
+                if (e.target.checked && typeof Notification !== "undefined" && Notification.permission === "default") {
+                  Notification.requestPermission().catch(() => {});
+                }
+              }}
+            />
+            <label htmlFor="notify-matches" style={{ fontWeight: 600, cursor: "pointer" }}>
+              Notify me about matching requests
+            </label>
+          </div>
+        </div>
+
+        <label className="field-label">Your regular times (kept until you change them)</label>
+
         <div
           style={{
             display: "flex",
@@ -755,6 +893,16 @@ const smallDangerButton = {
   borderRadius: "999px",
   fontSize: "0.75rem",
   cursor: "pointer",
+};
+
+const matchCard = {
+  border: "1px solid #bfdbfe",
+  borderRadius: "12px",
+  padding: "1rem",
+  backgroundColor: "#f8fbff",
+  display: "flex",
+  flexDirection: "column",
+  gap: "0.9rem",
 };
 
 const summaryCard = {
