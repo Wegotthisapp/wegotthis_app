@@ -13,7 +13,16 @@ export default function Signup() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    setErr(""); setMsg(""); setLoading(true);
+    setErr(""); setMsg("");
+
+    // The name is shown publicly, so it must not be an email address.
+    const name = fullName.trim();
+    if (!name) { setErr("Please enter your name."); return; }
+    if (name.includes("@")) {
+      setErr("Please use your name, not your email address. Other people will see it.");
+      return;
+    }
+    setLoading(true);
 
     // Inside the native app there is no meaningful window.location.origin
     // (it resolves to an internal webview URL), so the confirmation email
@@ -24,19 +33,20 @@ export default function Signup() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: siteUrl + "/auth" }
+      // The name travels with the account. A database trigger copies it into
+      // the profile when the account is created, so it is saved even though
+      // the person has no session until they confirm their email.
+      options: { emailRedirectTo: siteUrl + "/auth", data: { full_name: name } }
     });
     if (error) {
-      console.error("signUp error", error); // see DevTools console
-      alert(`signUp: ${error.name || ""} ${error.status || ""} — ${error.message}`);
       setErr(error.message);
       setLoading(false);
       return;
     }
 
     if (data.session?.user) {
-      await supabase.from("profiles").update({ full_name: fullName })
-        .eq("id", data.session.user.id);
+      // Email confirmation is off: save the name now as well, just in case.
+      await supabase.rpc("save_my_profile", { p: { full_name: name } });
       nav("/profile");
     } else {
       setMsg("Check your email to confirm your account.");

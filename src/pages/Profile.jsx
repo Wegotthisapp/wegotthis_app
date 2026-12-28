@@ -265,6 +265,13 @@ export default function Profile() {
       return;
     }
 
+    // The name is public, so it must not be an email address.
+    if (fullName.includes("@")) {
+      alert("Please use your name, not your email address. Other people will see it.");
+      setSaving(false);
+      return;
+    }
+
     const radius = Number(maxRadiusKm);
 
     const updates = {

@@ -5,12 +5,7 @@ import { useAuth } from "../auth/useAuth";
 import { MapContainer, TileLayer, Circle } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { APPROX_RADIUS_M } from "../lib/geo";
-
-const formatDistance = (maxDistanceKm) => {
-  if (maxDistanceKm == null) return "Distance not specified";
-  if (maxDistanceKm < 1) return "< 1 km away";
-  return `${Number(maxDistanceKm).toFixed(1)} km away`;
-};
+import { useViewerPosition, taskDistanceKm, formatAway } from "../lib/useViewerPosition";
 
 const formatCompensation = (task) => {
   if (task.barter) return "Barter";
@@ -26,6 +21,7 @@ export default function TaskDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { position } = useViewerPosition();
 
   const [task, setTask] = useState(null);
   const [poster, setPoster] = useState(null);
@@ -57,7 +53,6 @@ export default function TaskDetails() {
             "location_text",
             "location_lat",
             "location_lng",
-            "max_distance_km",
           ].join(", ")
         )
         .eq("id", id)
@@ -107,14 +102,14 @@ export default function TaskDetails() {
   if (errorMsg) return <div style={{ padding: 16 }}>Error: {errorMsg}</div>;
   if (!task) return <div style={{ padding: 16 }}>Loading…</div>;
 
-  const distanceLabel = formatDistance(task.max_distance_km);
+  const distanceLabel = formatAway(taskDistanceKm(task, position));
   const displayName = poster?.full_name || poster?.id?.slice(0, 8) || "Anonymous";
   const avatarInitial = displayName.charAt(0).toUpperCase();
 
   return (
     <div style={{ padding: 16, maxWidth: 900, margin: "0 auto" }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+      <div className="task-details-header">
         <div>
           <h2 style={{ marginBottom: 8 }}>{task.title}</h2>
           <div style={{ opacity: 0.8, marginBottom: 8 }}>
@@ -127,7 +122,7 @@ export default function TaskDetails() {
           )}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="task-details-actions">
           {isMyTask ? (
             <>
               {(task.status || "open") === "open" && (
@@ -170,7 +165,7 @@ export default function TaskDetails() {
 
       <hr style={{ margin: "16px 0" }} />
 
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
+      <div className="task-details-grid">
         {/* Left: Task */}
         <div style={{ border: "1px solid #eee", borderRadius: 12, padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>Details</h3>
@@ -191,10 +186,12 @@ export default function TaskDetails() {
             {task.location_text ? <span>{task.location_text}</span> : <span>Not specified</span>}
           </div>
 
-          <div style={{ marginTop: 12 }}>
-            <strong>Distance: </strong>
-            <span>{distanceLabel}</span>
-          </div>
+          {distanceLabel && (
+            <div style={{ marginTop: 12 }}>
+              <strong>Distance: </strong>
+              <span>{distanceLabel}</span>
+            </div>
+          )}
 
           {task.location_lat != null && task.location_lng != null ? (
             <div style={{ marginTop: 12 }}>

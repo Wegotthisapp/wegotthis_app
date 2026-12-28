@@ -1,6 +1,6 @@
 import TaskCard from "./TaskCard";
 
-export default function CategoryRow({ title, tasks, user }) {
+export default function CategoryRow({ title, tasks, user, viewerPos }) {
   if (!tasks || tasks.length === 0) return null;
 
   return (
@@ -14,6 +14,7 @@ export default function CategoryRow({ title, tasks, user }) {
               task={task}
               isOwn={user?.id && task.user_id === user.id}
               user={user}
+              viewerPos={viewerPos}
             />
           </div>
         ))}
