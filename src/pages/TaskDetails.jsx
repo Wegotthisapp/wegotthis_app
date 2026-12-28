@@ -6,6 +6,7 @@ import { MapContainer, TileLayer, Circle } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { APPROX_RADIUS_M } from "../lib/geo";
 import { useViewerPosition, taskDistanceKm, formatAway } from "../lib/useViewerPosition";
+import SafetyActions from "../components/SafetyActions";
 
 const formatCompensation = (task) => {
   if (task.barter) return "Barter";
@@ -160,6 +161,15 @@ export default function TaskDetails() {
           >
             Back
           </button>
+          {!isMyTask && (
+            <SafetyActions
+              userId={task.user_id}
+              userName={poster?.full_name}
+              taskId={task.id}
+              showBlock={false}
+              compact
+            />
+          )}
         </div>
       </div>
 

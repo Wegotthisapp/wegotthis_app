@@ -8,6 +8,7 @@ import { HELPER_TRAITS, RADIUS_CHOICES } from "../lib/matching";
 import { roundCoord } from "../lib/geo";
 import { cancelTask, loadReviewsFor } from "../lib/taskFlow";
 import { Stars } from "../components/TaskFlowPanel";
+import AccountSettings from "../components/AccountSettings";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -696,6 +697,8 @@ export default function Profile() {
         </p>
       )}
       {tasksError && <p style={{ color: "red" }}>{tasksError}</p>}
+
+      <AccountSettings userId={userId} />
     </div>
   );
 }

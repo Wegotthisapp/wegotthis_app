@@ -1,82 +1,32 @@
-import { useState } from "react";
-import { supabase } from "../lib/supabaseClient";
+// Where the "confirm your email" link lands. Supabase reads the login from
+// the link automatically; this page just says what happened next.
+// (Signing up happens only on /signup, where people accept the terms.)
+
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/useAuth";
 
 export default function Auth() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isLogin, setIsLogin] = useState(true);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-
-    if (isLogin) {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) setError(error.message);
-      else alert("✅ Logged in successfully!");
-    } else {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-      });
-      if (error) setError(error.message);
-      else alert("✅ Check your email to confirm signup!");
-    }
-
-    setLoading(false);
-  };
+  const { user, loading } = useAuth();
 
   return (
-    <div style={{ maxWidth: "400px", margin: "2rem auto", textAlign: "center" }}>
-      <h2>{isLogin ? "Log In" : "Sign Up"}</h2>
-
-      <form onSubmit={handleSubmit}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={{ margin: "0.5rem", width: "90%" }}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{ margin: "0.5rem", width: "90%" }}
-        />
-
-        <button
-          type="submit"
-          disabled={loading}
-          style={{ margin: "0.5rem", padding: "0.5rem 1rem" }}
-        >
-          {loading ? "Please wait..." : isLogin ? "Log In" : "Sign Up"}
-        </button>
-      </form>
-
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      <p style={{ marginTop: "1rem" }}>
-        {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
-        <button
-          onClick={() => setIsLogin(!isLogin)}
-          style={{
-            background: "none",
-            border: "none",
-            color: "blue",
-            cursor: "pointer",
-          }}
-        >
-          {isLogin ? "Sign Up" : "Log In"}
-        </button>
-      </p>
+    <div style={{ maxWidth: 420, margin: "3rem auto", padding: "0 1rem", textAlign: "center" }}>
+      {loading ? (
+        <p>One moment…</p>
+      ) : user ? (
+        <>
+          <h2>Your email is confirmed</h2>
+          <p>Welcome to Jagodoo! Set up your profile so people know who you are.</p>
+          <Link to="/profile">Go to my profile</Link>
+        </>
+      ) : (
+        <>
+          <h2>Almost there</h2>
+          <p>If you've just confirmed your email, log in to continue.</p>
+          <p>
+            <Link to="/login">Log in</Link> · <Link to="/signup">Create an account</Link>
+          </p>
+        </>
+      )}
     </div>
   );
 }

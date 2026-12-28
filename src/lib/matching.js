@@ -8,6 +8,7 @@
 //   - the helper has every tool it needs (e.g. a car).
 
 import { supabase } from "./supabaseClient";
+import { getBlockedIds } from "./safety";
 
 export const HELPER_TRAITS = [
   { key: "animals", label: "Good with animals (not allergic)", categories: ["Pet Care"] },
@@ -125,7 +126,9 @@ export async function loadMatchingTasks(profile) {
     .order("created_at", { ascending: false })
     .limit(300);
   if (error) throw error;
+  const blocked = await getBlockedIds();
   return (data || [])
+    .filter((task) => !blocked.has(task.user_id))
     .map((task) => ({ task, match: matchTask(profile, task) }))
     .filter((x) => x.match)
     .sort((a, b) => a.match.distance - b.match.distance)

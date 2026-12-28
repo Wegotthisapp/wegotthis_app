@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { loadReviewsFor } from "../lib/taskFlow";
 import { Stars } from "../components/TaskFlowPanel";
+import SafetyActions from "../components/SafetyActions";
 
 export default function PublicProfile() {
   const { userId } = useParams(); // MUST match the route
@@ -64,6 +65,9 @@ export default function PublicProfile() {
   return (
     <div style={{ padding: 20, maxWidth: 800, margin: "0 auto" }}>
       <h2>{profile.full_name || "User"}</h2>
+      <div style={{ marginBottom: 12 }}>
+        <SafetyActions userId={profile.id} userName={profile.full_name} />
+      </div>
 
       {profile.avatar_url && (
         <img
