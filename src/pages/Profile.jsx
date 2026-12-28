@@ -6,6 +6,7 @@ import LocationPicker from "../components/LocationPicker";
 import { PROFILE_SAVED_EVENT } from "../components/MatchNotifier";
 import { HELPER_TRAITS, RADIUS_CHOICES } from "../lib/matching";
 import { roundCoord } from "../lib/geo";
+import { cancelTask } from "../lib/taskFlow";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -116,7 +117,22 @@ export default function Profile() {
       setTasksError(createdErr.message);
       setCreatedTasks([]);
     } else {
-      setCreatedTasks(created || []);
+      // Show the helper's name instead of an id.
+      const helperIds = [...new Set((created || []).map((t) => t.assigned_helper_id).filter(Boolean))];
+      let nameById = new Map();
+      if (helperIds.length) {
+        const { data: people } = await supabase
+          .from("public_profiles")
+          .select("id, full_name")
+          .in("id", helperIds);
+        nameById = new Map((people || []).map((p) => [p.id, p.full_name]));
+      }
+      setCreatedTasks(
+        (created || []).map((t) => ({
+          ...t,
+          helper_name: t.assigned_helper_id ? nameById.get(t.assigned_helper_id) || "your helper" : null,
+        }))
+      );
     }
 
     // Tasks the user helped with — alias created_at -> assigned_at, and use user_id
@@ -128,6 +144,7 @@ export default function Profile() {
         tasks:task_id ( id, user_id, title, category, created_at, status, assigned_helper_id )
       `)
       .eq("user_id", uid)
+      .in("status", ["assigned", "completed"])
       .order("created_at", { ascending: false })
       .limit(100);
 
@@ -157,6 +174,8 @@ export default function Profile() {
     setTaskActionError("");
     setTaskActionNotice("");
 
+    if (!window.confirm("Delete this task for good?")) return;
+
     // task_offers and conversation_tasks are CASCADE-deleted with the task;
     // messages keep their history (their task_id is set to NULL by the DB).
     const { error: taskError } = await supabase
@@ -179,38 +198,15 @@ export default function Profile() {
     setTaskActionError("");
     setTaskActionNotice("");
 
-    const { error } = await supabase
-      .from("tasks")
-      .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
-      .eq("id", taskId)
-      .eq("user_id", userId);
-
-    if (error) {
-      setTaskActionError(error.message);
+    if (!window.confirm("Cancel this task?")) return;
+    try {
+      await cancelTask(taskId);
+    } catch (e) {
+      setTaskActionError(e.message);
       return;
     }
 
     setTaskActionNotice("Task cancelled.");
-    refreshTasks();
-  };
-
-  const handleTaskDone = async (taskId) => {
-    if (!userId) return;
-    setTaskActionError("");
-    setTaskActionNotice("");
-
-    const { error } = await supabase
-      .from("tasks")
-      .update({ status: "completed", done_at: new Date().toISOString() })
-      .eq("id", taskId)
-      .eq("user_id", userId);
-
-    if (error) {
-      setTaskActionError(error.message);
-      return;
-    }
-
-    setTaskActionNotice("Task marked as done.");
     refreshTasks();
   };
 
@@ -638,7 +634,7 @@ export default function Profile() {
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
-        onDone={handleTaskDone}
+        onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
       <OwnerTasksSection
         title="Assigned tasks"
@@ -648,7 +644,7 @@ export default function Profile() {
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
-        onDone={handleTaskDone}
+        onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
       <OwnerTasksSection
         title="Done tasks"
@@ -658,7 +654,7 @@ export default function Profile() {
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
-        onDone={handleTaskDone}
+        onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
       <OwnerTasksSection
         title="Cancelled tasks"
@@ -668,14 +664,15 @@ export default function Profile() {
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
-        onDone={handleTaskDone}
+        onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
 
       <TasksSection
         title="Tasks you helped with"
         color="#1d4ed8"
         tasks={helpedTasks}
-        emptyText="You haven't been assigned to tasks yet."
+        emptyText="You haven't been accepted as a helper yet."
+        onOpen={(task) => navigate(`/chat/task/${task.id}/user/${task.user_id}`)}
       />
 
       {(taskActionError || taskActionNotice) && (
@@ -696,7 +693,7 @@ function OwnerTasksSection({
   onEdit,
   onDelete,
   onCancel,
-  onDone,
+  onOpenChat,
 }) {
   return (
     <div style={{ marginTop: "2rem" }}>
@@ -727,7 +724,7 @@ function OwnerTasksSection({
                 </p>
                 {task.assigned_helper_id && (
                   <p style={{ margin: "0.2rem 0 0 0", color: "#64748b" }}>
-                    Assigned to {String(task.assigned_helper_id).slice(0, 8)}…
+                    Helper: {task.helper_name}
                   </p>
                 )}
               </div>
@@ -742,21 +739,18 @@ function OwnerTasksSection({
                   textTransform: "capitalize",
                 }}
               >
-                {task.status || "open"}
+                {STATUS_LABEL[task.status || "open"] || task.status}
               </span>
             </div>
-            <div style={{ marginTop: "0.6rem", display: "flex", gap: "0.5rem" }}>
+            <div style={{ marginTop: "0.6rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               {(task.status || "open") === "open" && (
                 <button style={smallButton} onClick={() => onEdit(task.id)}>
                   Edit
                 </button>
               )}
-              {["open", "in_progress"].includes(task.status || "open") && (
-                <button
-                  style={smallButton}
-                  onClick={() => onDone(task.id)}
-                >
-                  Mark done
+              {task.assigned_helper_id && ["in_progress", "completed"].includes(task.status) && (
+                <button style={smallButton} onClick={() => onOpenChat(task)}>
+                  {task.status === "completed" ? "Open chat / review" : "Open chat / confirm done"}
                 </button>
               )}
               {task.status !== "cancelled" && task.status !== "completed" && (
@@ -782,7 +776,7 @@ function OwnerTasksSection({
   );
 }
 
-function TasksSection({ title, color, tasks, emptyText }) {
+function TasksSection({ title, color, tasks, emptyText, onOpen }) {
   return (
     <div style={{ marginTop: "2rem" }}>
       <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -822,14 +816,28 @@ function TasksSection({ title, color, tasks, emptyText }) {
                   textTransform: "capitalize",
                 }}
               >
-                {task.status || "open"}
+                {STATUS_LABEL[task.status || "open"] || task.status}
               </span>
             </div>
+            {onOpen && (
+              <div style={{ marginTop: "0.6rem" }}>
+                <button style={smallButton} onClick={() => onOpen(task)}>
+                  Open chat
+                </button>
+              </div>
+            )}
           </div>
         ))}
     </div>
   );
 }
+
+const STATUS_LABEL = {
+  open: "Open",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
 
 const TIME_SLOTS = [
   { key: "mornings", label: "Mornings" },

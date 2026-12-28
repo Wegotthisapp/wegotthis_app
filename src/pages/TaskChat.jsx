@@ -4,6 +4,15 @@ import { resolveConversationId } from "../lib/resolveConversation";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
 import { personColor } from "../data/inbox";
+import TaskFlowPanel from "../components/TaskFlowPanel";
+import { TASK_FLOW_FIELDS } from "../lib/taskFlow";
+
+const STATUS_LABEL = {
+  open: "Open",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
 
 // For the task owner: everyone who has a chat about this task, with how many
 // chats the owner has with each of them in total.
@@ -59,7 +68,7 @@ export default function TaskChat() {
   async function loadMessages(currentConversationId) {
     const { data, error } = await supabase
       .from("messages")
-      .select("id, conversation_id, task_id, sender_id, receiver_id, body, content, created_at, read_at")
+      .select("id, conversation_id, task_id, sender_id, receiver_id, body, content, type, created_at, read_at")
       .eq("conversation_id", currentConversationId)
       .eq("task_id", taskId)
       .order("created_at", { ascending: true });
@@ -76,6 +85,12 @@ export default function TaskChat() {
         listRef.current.scrollTop = listRef.current.scrollHeight;
       }
     });
+  }
+
+  // Re-read the task after an accept / confirm / review step.
+  async function reloadTask() {
+    const { data } = await supabase.from("tasks").select(TASK_FLOW_FIELDS).eq("id", taskId).maybeSingle();
+    if (data) setTask(data);
   }
 
   function appendMessage(msg) {
@@ -108,7 +123,7 @@ export default function TaskChat() {
 
       const { data: taskRow, error: taskErr } = await supabase
         .from("tasks")
-        .select("id, title, user_id, status, price_min, price_max, currency, is_negotiable, description")
+        .select(TASK_FLOW_FIELDS)
         .eq("id", taskId)
         .maybeSingle();
 
@@ -202,7 +217,7 @@ export default function TaskChat() {
         body,
         type: "text",
       })
-      .select("id, conversation_id, task_id, sender_id, receiver_id, body, content, created_at, read_at")
+      .select("id, conversation_id, task_id, sender_id, receiver_id, body, content, type, created_at, read_at")
       .single();
 
     if (msgErr) {
@@ -255,7 +270,14 @@ export default function TaskChat() {
           if (msg.task_id !== taskId) return; // a message about another task
           appendMessage(msg);
           if (msg.sender_id !== me.id) markThreadRead();
+          // Automatic notes are posted when the task changes stage.
+          if (msg.type === "system") reloadTask();
         }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "tasks", filter: `id=eq.${taskId}` },
+        () => reloadTask()
       )
       .subscribe();
 
@@ -328,7 +350,7 @@ export default function TaskChat() {
           <div style={{ marginTop: 12, display: "flex", gap: 18, flexWrap: "wrap" }}>
             <div>
               <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900 }}>STATUS</div>
-              <div style={{ fontWeight: 900, marginTop: 4 }}>{task.status || "open"}</div>
+              <div style={{ fontWeight: 900, marginTop: 4 }}>{STATUS_LABEL[task.status || "open"] || task.status}</div>
             </div>
             <div>
               <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900 }}>PRICE</div>
@@ -434,6 +456,14 @@ export default function TaskChat() {
         </div>
       )}
 
+      <TaskFlowPanel
+        task={task}
+        meId={me.id}
+        peerId={peerUserId}
+        peerName={peerName}
+        onChanged={reloadTask}
+      />
+
       <div
         ref={listRef}
         style={{
@@ -452,6 +482,27 @@ export default function TaskChat() {
             {messages.map((m) => {
               const mine = m.sender_id === me.id;
               const text = m.body ?? m.content ?? "";
+
+              if (m.type === "system") {
+                return (
+                  <div key={m.id} style={{ display: "flex", justifyContent: "center" }}>
+                    <div
+                      style={{
+                        maxWidth: "85%",
+                        padding: "8px 12px",
+                        borderRadius: 12,
+                        background: "#eef2ff",
+                        color: "#3730a3",
+                        fontSize: 14,
+                        textAlign: "center",
+                      }}
+                      title={m.created_at ? new Date(m.created_at).toLocaleString() : ""}
+                    >
+                      {text}
+                    </div>
+                  </div>
+                );
+              }
 
               return (
                 <div key={m.id} style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
