@@ -6,6 +6,8 @@ import { useAuth } from "../auth/useAuth";
 import { personColor } from "../data/inbox";
 import TaskFlowPanel from "../components/TaskFlowPanel";
 import { TASK_FLOW_FIELDS } from "../lib/taskFlow";
+import SafetyActions from "../components/SafetyActions";
+import { BLOCKS_CHANGED_EVENT, getBlockedIds } from "../lib/safety";
 
 const STATUS_LABEL = {
   open: "Open",
@@ -62,6 +64,7 @@ export default function TaskChat() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState("");
+  const [iBlocked, setIBlocked] = useState(false);
 
   // Each task has its own chat: the two people share one conversation row,
   // but only this task's messages are shown here.
@@ -221,7 +224,12 @@ export default function TaskChat() {
       .single();
 
     if (msgErr) {
-      setErr(msgErr.message);
+      // Blocked chats are refused by the database's security rules.
+      setErr(
+        /row-level security/i.test(msgErr.message)
+          ? "You can't send messages in this chat."
+          : msgErr.message
+      );
       setDraft(body);
       setSending(false);
       return;
@@ -306,6 +314,15 @@ export default function TaskChat() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, me?.id, liveStatus]);
+
+  // Did I block this person? Then the chat is read-only for me.
+  useEffect(() => {
+    if (!peerUserId) return;
+    const load = () => getBlockedIds().then((ids) => setIBlocked(ids.has(peerUserId)));
+    load();
+    window.addEventListener(BLOCKS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(BLOCKS_CHANGED_EVENT, load);
+  }, [peerUserId]);
 
   const peerName = responders.find((p) => p.id === peerUserId)?.name || peerProfileName;
 
@@ -474,6 +491,15 @@ export default function TaskChat() {
           >
             See profile
           </button>
+          <div style={{ marginLeft: "auto" }}>
+            <SafetyActions userId={peerUserId} userName={peerName} taskId={taskId} />
+          </div>
+        </div>
+      )}
+
+      {iBlocked && (
+        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "#fef2f2", color: "#991b1b" }}>
+          You blocked {peerName || "this person"}. Unblock them to send messages again.
         </div>
       )}
 
@@ -556,7 +582,7 @@ export default function TaskChat() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Write a message..."
-          disabled={!conversationId || sending}
+          disabled={!conversationId || sending || iBlocked}
           style={{
             flex: 1,
             padding: "12px 14px",

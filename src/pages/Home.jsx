@@ -6,6 +6,7 @@ import CategoryRow from "../components/CategoryRow";
 import RequestsForYou from "../components/RequestsForYou";
 import { BRAND } from "../config/brand";
 import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
+import { getBlockedIds, withoutBlocked } from "../lib/safety";
 
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -79,7 +80,7 @@ export default function Home() {
         setTasksError(error.message);
         setTasks([]);
       } else {
-        setTasks(data || []);
+        setTasks(withoutBlocked(data || [], await getBlockedIds()));
       }
 
       setLoadingTasks(false);

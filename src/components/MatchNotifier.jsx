@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
 import { formatKm, isAvailableNow, loadMatchProfile, matchTask } from "../lib/matching";
+import { BLOCKS_CHANGED_EVENT, getBlockedIds } from "../lib/safety";
 
 export const PROFILE_SAVED_EVENT = "jagodoo:profile-saved";
 
@@ -14,6 +15,16 @@ export default function MatchNotifier() {
   const navigate = useNavigate();
   const [toasts, setToasts] = useState([]);
   const profileRef = useRef(null);
+  const blockedRef = useRef(new Set());
+
+  // People I blocked never pop up.
+  useEffect(() => {
+    if (!user?.id) return;
+    const load = () => getBlockedIds().then((ids) => (blockedRef.current = ids));
+    load();
+    window.addEventListener(BLOCKS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(BLOCKS_CHANGED_EVENT, load);
+  }, [user?.id]);
 
   // Keep the helper's matching settings fresh.
   useEffect(() => {
@@ -45,6 +56,7 @@ export default function MatchNotifier() {
         if (!profile || profile.notify_matches === false || !isAvailableNow(profile)) return;
         const match = matchTask(profile, task);
         if (!match) return;
+        if (blockedRef.current.has(task.user_id)) return;
 
         setToasts((prev) => [...prev.filter((t) => t.task.id !== task.id), { task, distance: match.distance }].slice(-3));
 

@@ -321,3 +321,34 @@ label.checkbox-row span {
     grid-template-columns: 1fr;
   }
 }
+
+/* Privacy and Terms pages */
+.legal-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  line-height: 1.6;
+  color: #1e293b;
+}
+.legal-page h2 {
+  margin-top: 2rem;
+  font-size: 1.2rem;
+}
+.legal-updated {
+  color: #64748b;
+  margin-top: 0;
+}
+
+/* Footer */
+.site-footer {
+  margin-top: 3rem;
+  padding: 1.5rem 1rem;
+  border-top: 1px solid #e2e8f0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+.site-footer a {
+  color: #475569;
+  margin: 0 0.5rem;
+}

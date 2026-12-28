@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 
 export default function Signup() {
@@ -7,6 +7,7 @@ export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -18,6 +19,10 @@ export default function Signup() {
     // The name is shown publicly, so it must not be an email address.
     const name = fullName.trim();
     if (!name) { setErr("Please enter your name."); return; }
+    if (!agreed) {
+      setErr("Please confirm you're 18 or older and agree to the Terms and Privacy policy.");
+      return;
+    }
     if (name.includes("@")) {
       setErr("Please use your name, not your email address. Other people will see it.");
       return;
@@ -70,6 +75,18 @@ export default function Signup() {
           type="password" placeholder="Password"
           value={password} onChange={(e)=>setPassword(e.target.value)} required
         />
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", textAlign: "left", fontSize: 14, margin: "8px 0" }}>
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            style={{ width: "auto", marginTop: 3 }}
+          />
+          <span>
+            I'm 18 or older and I agree to the <Link to="/terms" target="_blank">Terms of use</Link>{" "}
+            and the <Link to="/privacy" target="_blank">Privacy policy</Link>.
+          </span>
+        </label>
         <button disabled={loading} type="submit">
           {loading ? "Signing up..." : "Sign up"}
         </button>

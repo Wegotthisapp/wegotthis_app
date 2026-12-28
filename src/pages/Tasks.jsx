@@ -4,6 +4,7 @@ import { categoryOptions } from "../lib/constants";
 import TaskCard from "../components/TaskCard";
 import { useAuth } from "../auth/useAuth";
 import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
+import { getBlockedIds, withoutBlocked } from "../lib/safety";
 
 export default function Tasks() {
   const { user } = useAuth();
@@ -35,7 +36,7 @@ export default function Tasks() {
         setError(error.message);
         setTasks([]);
       } else {
-        setTasks(data || []);
+        setTasks(withoutBlocked(data || [], await getBlockedIds()));
       }
 
       setLoading(false);
