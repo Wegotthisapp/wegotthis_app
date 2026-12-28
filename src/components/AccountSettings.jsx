@@ -137,6 +137,8 @@ const styles = {
     borderRadius: 8,
     border: "1px solid #cbd5e1",
     background: "white",
+    color: "#0f172a",
+    fontWeight: 600,
     cursor: "pointer",
   },
   danger: {
