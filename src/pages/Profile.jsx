@@ -6,7 +6,8 @@ import LocationPicker from "../components/LocationPicker";
 import { PROFILE_SAVED_EVENT } from "../components/MatchNotifier";
 import { HELPER_TRAITS, RADIUS_CHOICES } from "../lib/matching";
 import { roundCoord } from "../lib/geo";
-import { cancelTask } from "../lib/taskFlow";
+import { cancelTask, loadReviewsFor } from "../lib/taskFlow";
+import { Stars } from "../components/TaskFlowPanel";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -44,6 +45,7 @@ export default function Profile() {
   const [taskActionError, setTaskActionError] = useState("");
   const [taskActionNotice, setTaskActionNotice] = useState("");
   const [userId, setUserId] = useState(null);
+  const [myReviews, setMyReviews] = useState([]);
   const [userEmail, setUserEmail] = useState("");
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function Profile() {
         return;
       }
       setUserId(user.id);
+      loadReviewsFor(user.id).then(setMyReviews);
       setUserEmail(user.email || "");
 
       const { data, error } = await supabase
@@ -334,6 +337,18 @@ export default function Profile() {
         <p style={{ margin: "0.25rem 0 0 0" }}>
           <strong>Helper rating:</strong>{" "}
           {rating ? `${rating.toFixed(2)} (${numReviews} reviews)` : "No reviews yet"}
+        </p>
+        <p style={{ margin: "0.4rem 0 0 0" }}>
+          <strong>Reviews about you:</strong>{" "}
+          {myReviews.length === 0 ? (
+            "None yet"
+          ) : (
+            <>
+              <Stars value={myReviews.reduce((n, r) => n + r.rating, 0) / myReviews.length} />{" "}
+              ({myReviews.length}) ·{" "}
+              <a href={`/profile/${userId}`}>See them on your public profile</a>
+            </>
+          )}
         </p>
       </div>
 
