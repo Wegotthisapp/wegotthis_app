@@ -53,7 +53,17 @@ export async function resolveConversationId({ supabase, taskId, otherUserId }) {
     }
   }
 
-  // 5) Attach this task to the conversation (no-op if already attached)
+  // 5) Attach this task to the conversation, unless it already is. (Only
+  //    open tasks can be newly attached, so a chat about a task that has
+  //    since closed must not try again.)
+  const { data: existingLink } = await supabase
+    .from("conversation_tasks")
+    .select("id")
+    .eq("conversation_id", conversationId)
+    .eq("task_id", taskId)
+    .maybeSingle();
+  if (existingLink) return conversationId;
+
   const { error: linkErr } = await supabase
     .from("conversation_tasks")
     .upsert(
