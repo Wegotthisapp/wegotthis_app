@@ -69,18 +69,32 @@ create policy "tasks_delete_owner_only" on public.tasks
 --    posted it, and (unless it's your task or you're its helper) only while
 --    it is open. Links can't be moved to another task.
 -- ---------------------------------------------------------------------------
-drop policy if exists "conversation_tasks_insert_participants" on public.conversation_tasks;
-create policy "conversation_tasks_insert_participants" on public.conversation_tasks
-  for insert to authenticated
-  with check (exists (
+-- The check runs in a function (see fix_conversation_tasks_recursion.sql):
+-- doing it directly in the policy loops between tasks and conversation_tasks.
+create or replace function public.can_link_task(p_conversation uuid, p_task uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
     select 1
     from public.conversations c
-    join public.tasks t on t.id = conversation_tasks.task_id
-    where c.id = conversation_tasks.conversation_id
+    join public.tasks t on t.id = p_task
+    where c.id = p_conversation
       and auth.uid() in (c.user_a, c.user_b)
       and t.user_id in (c.user_a, c.user_b)
       and (t.status = 'open' or t.user_id = auth.uid() or t.assigned_helper_id = auth.uid())
-  ));
+  );
+$$;
+revoke all on function public.can_link_task(uuid, uuid) from public, anon;
+grant execute on function public.can_link_task(uuid, uuid) to authenticated;
+
+drop policy if exists "conversation_tasks_insert_participants" on public.conversation_tasks;
+create policy "conversation_tasks_insert_participants" on public.conversation_tasks
+  for insert to authenticated
+  with check (public.can_link_task(conversation_id, task_id));
 
 revoke update on public.conversation_tasks from anon, authenticated;
 grant update (status, highlight_until, color_index) on public.conversation_tasks to authenticated;
