@@ -16,9 +16,9 @@ export default function TermsIt() {
       <h2>1. Cos'è Jagodoo</h2>
       <p>
         Jagodoo è un luogo dove pubblicare ciò per cui ti serve aiuto e trovare persone vicine che
-        possono darti una mano. Noi forniamo solo la piattaforma. L'accordo su un'attività è tra
+        possono darti una mano. Noi forniamo solo la piattaforma. L'accordo su una missione è tra
         chi l'ha pubblicata e chi aiuta. Gli aiutanti non sono nostri dipendenti né collaboratori,
-        e non svolgiamo noi le attività.
+        e non svolgiamo noi le missioni.
       </p>
 
       <h2>2. Il tuo account</h2>
@@ -28,25 +28,25 @@ export default function TermsIt() {
         <li>Custodisci la tua password. Sei responsabile di ciò che accade nel tuo account.</li>
       </ul>
 
-      <h2>3. Pubblicare richieste</h2>
-      <p>Le richieste devono essere lecite, oneste e sicure. Non pubblicare richieste per:</p>
+      <h2>3. Pubblicare missioni</h2>
+      <p>Le missioni devono essere lecite, oneste e sicure. Non pubblicare missioni per:</p>
       <ul>
         <li>attività illegali, pericolose o che richiedono un'abilitazione che l'aiutante potrebbe non avere</li>
         <li>servizi sessuali, armi, droghe o farmaci che richiedono ricetta</li>
         <li>qualsiasi cosa che possa danneggiare o ingannare altre persone</li>
       </ul>
-      <p>Possiamo rimuovere le richieste che non rispettano queste regole.</p>
+      <p>Possiamo rimuovere le missioni che non rispettano queste regole.</p>
 
       <h2>4. Aiutare</h2>
       <p>
-        Se aiuti, sei responsabile di svolgere l'attività con cura, di avere le capacità e gli
-        attrezzi che dichiari, e delle eventuali imposte su quanto guadagni. Se un'attività
+        Se aiuti, sei responsabile di svolgere la missione con cura, di avere le capacità e gli
+        attrezzi che dichiari, e delle eventuali imposte su quanto guadagni. Se una missione
         richiede un'abilitazione o un'assicurazione, spetta a te averla.
       </p>
 
       <h2>5. Accordo, completamento e pagamento</h2>
       <p>
-        Chi pubblica sceglie un aiutante nella chat. Quando l'attività è finita, entrambi premono
+        Chi pubblica sceglie un aiutante nella chat. Quando la missione è finita, entrambi premono
         "Conferma fatto". Per ora prezzo e pagamento si concordano e si regolano direttamente tra
         voi due, e Jagodoo non gestisce il denaro. Quando i pagamenti nell'app saranno disponibili,
         si applicheranno condizioni aggiuntive, che ti mostreremo prima.
@@ -56,7 +56,7 @@ export default function TermsIt() {
       <ul>
         <li>Condividi l'indirizzo esatto solo quando ti senti a tuo agio, nella chat.</li>
         <li>Incontratevi in luoghi pubblici quando ha senso, e fidati del tuo istinto.</li>
-        <li>Non pagare e non condividere dati bancari prima che l'attività sia concordata.</li>
+        <li>Non pagare e non condividere dati bancari prima che la missione sia concordata.</li>
         <li>
           Usa <em>Segnala</em> e <em>Blocca</em> se qualcosa non va. In caso di emergenza chiama
           il 112.
@@ -65,7 +65,7 @@ export default function TermsIt() {
 
       <h2>7. Recensioni</h2>
       <p>
-        Le recensioni si possono lasciare solo dopo un'attività completata. Devono essere oneste e
+        Le recensioni si possono lasciare solo dopo una missione completata. Devono essere oneste e
         rispettose. Non offrire né chiedere nulla in cambio di una recensione.
       </p>
 
@@ -94,8 +94,8 @@ export default function TermsIt() {
       <h2>11. Responsabilità</h2>
       <p>
         Ci impegniamo a mantenere Jagodoo funzionante e sicuro, ma non possiamo garantire che ogni
-        utente, richiesta o attività sia come descritto. Nei limiti consentiti dalla legge, non
-        siamo responsabili delle attività in sé, né di perdite o danni causati da altri utenti.
+        utente o missione sia come descritto. Nei limiti consentiti dalla legge, non
+        siamo responsabili delle missioni in sé, né di perdite o danni causati da altri utenti.
         Nulla in questi termini limita i diritti che la legge ti riconosce come consumatore e che
         non possono essere limitati.
       </p>

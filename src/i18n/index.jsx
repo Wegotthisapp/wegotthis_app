@@ -114,20 +114,20 @@ export function authErrorKey(message = "") {
   return null;
 }
 
-// Automatic chat notes are saved in English by the database. Show them in
-// the chosen language by recognising the English text.
-const NOTE_KEYS = [
-  "note.accepted",
-  "note.ownerReleased",
-  "note.helperReleased",
-  "note.completed",
-  "note.ownerConfirmed",
-  "note.helperConfirmed",
-  "note.cancelled",
-];
-const NOTE_BY_TEXT = new Map(NOTE_KEYS.map((k) => [en[k], k]));
+// Automatic chat notes are saved by the database in this exact English
+// wording (see supabase/accept_confirm_review.sql). Recognise them and show
+// the current text in the chosen language instead.
+const DB_NOTES = {
+  'Helper accepted. When the task is done, you both press "Confirm done".': "note.accepted",
+  "The poster took the task back. It's open again for others.": "note.ownerReleased",
+  "The helper backed out. The task is open again for others.": "note.helperReleased",
+  "Both confirmed: the task is completed. You can now leave a review.": "note.completed",
+  "The poster confirmed the task is done. Waiting for the helper to confirm.": "note.ownerConfirmed",
+  "The helper confirmed the task is done. Waiting for the poster to confirm.": "note.helperConfirmed",
+  "The poster cancelled this task.": "note.cancelled",
+};
 
 export function noteText(lang, text) {
-  const key = text && NOTE_BY_TEXT.get(text);
+  const key = text && DB_NOTES[text];
   return key ? translate(lang, key) : text;
 }

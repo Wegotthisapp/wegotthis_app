@@ -32,7 +32,7 @@ export default function PrivacyIt() {
           tua zona da aiutante. La zona è salvata solo in modo approssimativo, a circa 100 metri.
         </li>
         <li>
-          <strong>Le tue richieste:</strong> di cosa hai bisogno, il prezzo e una posizione
+          <strong>Le tue missioni:</strong> di cosa hai bisogno, il prezzo e una posizione
           approssimativa (circa 100 metri, mai l'indirizzo esatto).
         </li>
         <li>
@@ -44,8 +44,8 @@ export default function PrivacyIt() {
         </li>
         <li>
           <strong>La tua posizione:</strong> solo se la consenti. Il tuo dispositivo la usa per
-          mostrare quanto distano le richieste. Non viene salvata, a meno che tu non la scelga come
-          posizione di una richiesta o come tua zona da aiutante.
+          mostrare quanto distano le missioni. Non viene salvata, a meno che tu non la scelga come
+          posizione di una missione o come tua zona da aiutante.
         </li>
         <li>
           <strong>Dati tecnici:</strong> orari di accesso e indirizzi IP nei registri dei server
@@ -56,7 +56,7 @@ export default function PrivacyIt() {
       <h2>Perché li usiamo e su quale base giuridica</h2>
       <ul>
         <li>
-          Per farti usare Jagodoo: account, richieste, abbinamenti, chat e recensioni (esecuzione
+          Per farti usare Jagodoo: account, missioni, abbinamenti, chat e recensioni (esecuzione
           del contratto con te).
         </li>
         <li>
@@ -75,7 +75,7 @@ export default function PrivacyIt() {
       <h2>Cosa vedono gli altri</h2>
       <p>
         Gli altri vedono il tuo profilo pubblico (nome, foto, descrizione, in cosa aiuti, attrezzi
-        e recensioni), le tue richieste aperte con la zona approssimativa e i messaggi che invii
+        e recensioni), le tue missioni aperte con la zona approssimativa e i messaggi che invii
         loro. Non vedono il tuo indirizzo email, il tuo numero di telefono né la tua posizione
         esatta.
       </p>
@@ -91,7 +91,7 @@ export default function PrivacyIt() {
         </li>
         <li>
           <strong>OpenAI</strong>: solo quando premi i pulsanti AI per la descrizione o il prezzo
-          di una richiesta. Il testo della richiesta che hai inserito viene inviato a OpenAI per
+          di una missione. Il testo della missione che hai inserito viene inviato a OpenAI per
           scrivere il suggerimento.
         </li>
         <li>
@@ -107,7 +107,7 @@ export default function PrivacyIt() {
       <h2>Per quanto tempo li conserviamo</h2>
       <p>
         Conserviamo i tuoi dati finché hai un account. Quando elimini l'account, cancelliamo subito
-        il tuo profilo, le tue richieste, le tue chat e le recensioni su di te. Le copie di backup
+        il tuo profilo, le tue missioni, le tue chat e le recensioni su di te. Le copie di backup
         vengono sovrascritte entro 30 giorni. Le recensioni che hai scritto restano, senza il tuo
         nome. Le segnalazioni di sicurezza sono conservate fino a 2 anni, per poter intervenire in
         caso di problemi ripetuti.

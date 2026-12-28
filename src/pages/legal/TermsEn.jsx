@@ -15,8 +15,8 @@ export default function TermsEn() {
       <h2>1. What Jagodoo is</h2>
       <p>
         Jagodoo is a place to post what you need help with and to find people nearby who can help.
-        We provide the platform only. The agreement about a task is between the person who posted
-        it and the helper. Helpers are not our employees or contractors, and we don't do the tasks
+        We provide the platform only. The agreement about a mission is between the person who posted
+        it and the helper. Helpers are not our employees or contractors, and we don't do the missions
         ourselves.
       </p>
 
@@ -38,14 +38,14 @@ export default function TermsEn() {
 
       <h2>4. Helping</h2>
       <p>
-        If you help, you're responsible for doing the task with care, for having the skills and
-        tools you say you have, and for any taxes on what you earn. If a task needs a licence or
+        If you help, you're responsible for doing the mission with care, for having the skills and
+        tools you say you have, and for any taxes on what you earn. If a mission needs a licence or
         insurance, it's up to you to have it.
       </p>
 
       <h2>5. Agreeing, completing and paying</h2>
       <p>
-        The poster accepts one helper in the chat. When the task is done, both press "Confirm
+        The poster accepts one helper in the chat. When the mission is done, both press "Confirm
         done". For now, the price and payment are agreed and settled directly between the two of
         you, and Jagodoo doesn't handle the money. When payments inside the app become available,
         extra terms will apply, and we'll show them to you first.
@@ -55,7 +55,7 @@ export default function TermsEn() {
       <ul>
         <li>Share your exact address only when you're comfortable, in the chat.</li>
         <li>Meet in public where it makes sense, and trust your instincts.</li>
-        <li>Never pay or share bank details before the task is agreed.</li>
+        <li>Never pay or share bank details before the mission is agreed.</li>
         <li>
           Use <em>Report</em> and <em>Block</em> if something feels wrong. In an emergency, call
           112.
@@ -64,7 +64,7 @@ export default function TermsEn() {
 
       <h2>7. Reviews</h2>
       <p>
-        Reviews can only be left after a completed task. Keep them honest and respectful. Don't
+        Reviews can only be left after a completed mission. Keep them honest and respectful. Don't
         offer or ask for anything in exchange for a review.
       </p>
 
@@ -93,7 +93,7 @@ export default function TermsEn() {
       <h2>11. Responsibility</h2>
       <p>
         We work to keep Jagodoo running and safe, but we can't guarantee that every user, request or
-        task is as described. To the extent the law allows, we aren't responsible for the tasks
+        mission is as described. To the extent the law allows, we aren't responsible for the missions
         themselves, or for loss or damage caused by other users. Nothing in these terms limits
         rights you have as a consumer that the law doesn't allow us to limit.
       </p>

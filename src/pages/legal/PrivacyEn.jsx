@@ -43,7 +43,7 @@ export default function PrivacyEn() {
         </li>
         <li>
           <strong>Your location:</strong> only if you allow it. Your device uses it to show how far
-          tasks are. It isn't stored unless you choose it as a task location or your helper area.
+          missions are. It isn't stored unless you choose it as a mission location or your helper area.
         </li>
         <li>
           <strong>Technical data:</strong> login times and IP addresses in our providers' server
@@ -84,8 +84,8 @@ export default function PrivacyEn() {
           <strong>Vercel</strong>: hosts the website and the app's server functions.
         </li>
         <li>
-          <strong>OpenAI</strong>: only when you press the AI buttons for a task description or
-          price suggestion. The task text you entered is sent to OpenAI to write the suggestion.
+          <strong>OpenAI</strong>: only when you press the AI buttons for a mission description or
+          price suggestion. The mission text you entered is sent to OpenAI to write the suggestion.
         </li>
         <li>
           <strong>OpenStreetMap / Nominatim</strong>: show the maps and find addresses you search
