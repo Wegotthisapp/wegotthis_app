@@ -9,8 +9,13 @@ import { roundCoord } from "../lib/geo";
 import { cancelTask, loadReviewsFor } from "../lib/taskFlow";
 import { Stars } from "../components/TaskFlowPanel";
 import AccountSettings from "../components/AccountSettings";
+import { useT, useLabels, useDates } from "../i18n";
+import { statusLabel } from "../i18n/format";
 
 export default function Profile() {
+  const t = useT();
+  const labels = useLabels();
+  const { date } = useDates();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -57,7 +62,7 @@ export default function Profile() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       const user = userData?.user;
       if (userError || !user) {
-        setError("Not logged in");
+        setError(t("profile.notLoggedIn"));
         setLoading(false);
         return;
       }
@@ -134,7 +139,7 @@ export default function Profile() {
       setCreatedTasks(
         (created || []).map((t) => ({
           ...t,
-          helper_name: t.assigned_helper_id ? nameById.get(t.assigned_helper_id) || "your helper" : null,
+          helper_name: t.assigned_helper_id ? nameById.get(t.assigned_helper_id) || null : null,
         }))
       );
     }
@@ -178,7 +183,7 @@ export default function Profile() {
     setTaskActionError("");
     setTaskActionNotice("");
 
-    if (!window.confirm("Delete this task for good?")) return;
+    if (!window.confirm(t("profile.confirmDelete"))) return;
 
     // task_offers and conversation_tasks are CASCADE-deleted with the task;
     // messages keep their history (their task_id is set to NULL by the DB).
@@ -193,7 +198,7 @@ export default function Profile() {
       return;
     }
 
-    setTaskActionNotice("Task deleted.");
+    setTaskActionNotice(t("profile.deleted"));
     refreshTasks();
   };
 
@@ -202,7 +207,7 @@ export default function Profile() {
     setTaskActionError("");
     setTaskActionNotice("");
 
-    if (!window.confirm("Cancel this task?")) return;
+    if (!window.confirm(t("profile.confirmCancel"))) return;
     try {
       await cancelTask(taskId);
     } catch (e) {
@@ -210,7 +215,7 @@ export default function Profile() {
       return;
     }
 
-    setTaskActionNotice("Task cancelled.");
+    setTaskActionNotice(t("profile.cancelledNotice"));
     refreshTasks();
   };
 
@@ -244,11 +249,11 @@ export default function Profile() {
     setAvailabilityNotice("");
     const { error } = await supabase.rpc("save_my_profile", { p: { available_until: iso } });
     if (error) {
-      setAvailabilityNotice("Couldn't save: " + error.message);
+      setAvailabilityNotice(t("profile.couldntSave", { error: error.message }));
       return;
     }
     setAvailableUntil(iso);
-    setAvailabilityNotice(iso ? "Saved — you're marked as available." : "Saved — back to your regular times.");
+    setAvailabilityNotice(iso ? t("profile.savedAvailable") : t("profile.savedRegular"));
     window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
   };
 
@@ -260,14 +265,14 @@ export default function Profile() {
     const { data: userData, error: userError } = await supabase.auth.getUser();
     const user = userData?.user;
     if (userError || !user) {
-      setError("Not logged in");
+      setError(t("profile.notLoggedIn"));
       setSaving(false);
       return;
     }
 
     // The name is public, so it must not be an email address.
     if (fullName.includes("@")) {
-      alert("Please use your name, not your email address. Other people will see it.");
+      alert(t("signup.notEmail"));
       setSaving(false);
       return;
     }
@@ -300,16 +305,16 @@ export default function Profile() {
 
     if (error) {
       // Keep the form on screen so nothing typed is lost.
-      alert("Couldn't save your profile: " + error.message);
+      alert(t("profile.saveFailed", { error: error.message }));
     } else {
       window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
-      alert("✅ Profile saved!");
+      alert(t("profile.saved"));
     }
 
     setSaving(false);
   };
 
-  if (loading) return <p>Loading profile…</p>;
+  if (loading) return <p>{t("profile.loading")}</p>;
   if (error) return <p style={{ color: "red" }}>{error}</p>;
 
   const openTasks = (createdTasks || []).filter(
@@ -327,57 +332,57 @@ export default function Profile() {
 
   return (
     <div style={{ maxWidth: "700px", margin: "2rem auto", padding: "1rem" }}>
-      <h2>My Profile</h2>
+      <h2>{t("profile.title")}</h2>
 
       <div style={{ marginBottom: "1rem", color: "#555" }}>
         {userEmail && (
           <p style={{ margin: 0 }}>
-            <strong>Email:</strong> {userEmail}
+            <strong>{t("profile.email")}</strong> {userEmail}
           </p>
         )}
         <p style={{ margin: "0.25rem 0 0 0" }}>
-          <strong>Helper rating:</strong>{" "}
-          {rating ? `${rating.toFixed(2)} (${numReviews} reviews)` : "No reviews yet"}
+          <strong>{t("profile.helperRating")}</strong>{" "}
+          {rating ? t("profile.ratingValue", { rating: rating.toFixed(2), count: numReviews }) : t("profile.noReviews")}
         </p>
         <p style={{ margin: "0.4rem 0 0 0" }}>
-          <strong>Reviews about you:</strong>{" "}
+          <strong>{t("profile.reviewsAbout")}</strong>{" "}
           {myReviews.length === 0 ? (
-            "None yet"
+            t("profile.noneYet")
           ) : (
             <>
               <Stars value={myReviews.reduce((n, r) => n + r.rating, 0) / myReviews.length} />{" "}
               ({myReviews.length}) ·{" "}
-              <a href={`/profile/${userId}`}>See them on your public profile</a>
+              <a href={`/profile/${userId}`}>{t("profile.seePublic")}</a>
             </>
           )}
         </p>
       </div>
 
       <div style={summaryCard}>
-        <h3 style={{ margin: "0 0 0.4rem 0" }}>Your helper profile</h3>
+        <h3 style={{ margin: "0 0 0.4rem 0" }}>{t("profile.summaryTitle")}</h3>
         <p style={{ margin: 0 }}>
-          <strong>Name:</strong> {fullName || "Not set"}
+          <strong>{t("profile.name")}</strong> {fullName || t("profile.notSet")}
         </p>
         <p style={{ margin: "0.2rem 0" }}>
-          <strong>Professional:</strong> {isProfessional ? "Yes" : "No"}
+          <strong>{t("profile.professional")}</strong> {isProfessional ? t("profile.yes") : t("profile.no")}
         </p>
         <p style={{ margin: "0.2rem 0" }}>
-          <strong>Categories:</strong>{" "}
-          {helperCategories.length ? helperCategories.join(", ") : "None yet"}
+          <strong>{t("profile.categories")}</strong>{" "}
+          {helperCategories.length ? helperCategories.map(labels.category).join(", ") : t("profile.noneYet")}
         </p>
         <p style={{ margin: "0.2rem 0" }}>
-          <strong>Tools:</strong>{" "}
-          {helperTools.length ? helperTools.join(", ") : "None yet"}
+          <strong>{t("profile.tools")}</strong>{" "}
+          {helperTools.length ? helperTools.map(labels.tool).join(", ") : t("profile.noneYet")}
         </p>
         <p style={{ margin: "0.2rem 0" }}>
-          <strong>Max radius:</strong>{" "}
-          {maxRadiusKm != null ? `${maxRadiusKm} km` : "Not set"}
+          <strong>{t("profile.maxRadius")}</strong>{" "}
+          {maxRadiusKm != null ? `${maxRadiusKm} km` : t("profile.notSet")}
         </p>
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
         <label>
-          Full name:
+          {t("profile.fullName")}
           <input
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
@@ -387,7 +392,7 @@ export default function Profile() {
         </label>
 
         <label>
-          Avatar URL:
+          {t("profile.avatar")}
           <input
             value={avatarUrl}
             onChange={(e) => setAvatarUrl(e.target.value)}
@@ -397,7 +402,7 @@ export default function Profile() {
         </label>
 
         <div>
-          <label className="field-label">Helper categories</label>
+          <label className="field-label">{t("profile.helperCategories")}</label>
           <div style={chipContainer}>
             {categoryOptions.map((cat) => {
               const selected = helperCategories.includes(cat);
@@ -408,7 +413,7 @@ export default function Profile() {
                   onClick={() => toggleChip(cat, setHelperCategories, helperCategories)}
                   className={`chip ${selected ? "chip--selected" : "chip--unselected"}`}
                 >
-                  {cat}
+                  {labels.category(cat)}
                 </button>
               );
             })}
@@ -416,7 +421,7 @@ export default function Profile() {
         </div>
 
         <div>
-          <label className="field-label">Tools you have</label>
+          <label className="field-label">{t("profile.toolsYouHave")}</label>
           <div style={chipContainer}>
             {allToolOptions.map((tool) => {
               const selected = helperTools.includes(tool);
@@ -427,7 +432,7 @@ export default function Profile() {
                   onClick={() => toggleChip(tool, setHelperTools, helperTools)}
                   className={`chip ${selected ? "chip--selected" : "chip--unselected"}`}
                 >
-                  {tool}
+                  {labels.tool(tool)}
                 </button>
               );
             })}
@@ -442,21 +447,20 @@ export default function Profile() {
                   addCustomTool();
                 }
               }}
-              placeholder="Add another tool…"
+              placeholder={t("profile.addTool")}
               style={{ ...inputStyle, marginTop: 0, flex: 1 }}
             />
             <button type="button" onClick={addCustomTool} style={smallButton}>
-              Add
+              {t("profile.add")}
             </button>
           </div>
         </div>
 
         {/* GET MATCHED: where, how far, what you're fine with, when */}
         <div id="get-matched" style={matchCard}>
-          <h3 style={{ margin: 0 }}>Get matched with nearby requests</h3>
+          <h3 style={{ margin: 0 }}>{t("profile.matchTitle")}</h3>
           <p style={{ margin: 0, color: "#475569", fontSize: 14 }}>
-            When someone near you posts a request that fits you, it shows up on your home page and
-            pops up while you have the app open.
+            {t("profile.matchText")}
           </p>
 
           <LocationPicker
@@ -465,8 +469,8 @@ export default function Profile() {
             label=""
             showLabel={false}
             radiusKm={Number(maxRadiusKm) || 0}
-            title="Where do you help from?"
-            hint="Pick an approximate spot (home, work, your neighbourhood). Only you can see it, and it is rounded to about 100 m."
+            title={t("profile.whereTitle")}
+            hint={t("profile.whereHint")}
             onChange={({ lat, lng }) => {
               setHelperLat(lat);
               setHelperLng(lng);
@@ -474,7 +478,7 @@ export default function Profile() {
           />
 
           <div>
-            <label className="field-label">How far will you go?</label>
+            <label className="field-label">{t("profile.howFar")}</label>
             <div style={chipContainer}>
               {RADIUS_CHOICES.map((km) => (
                 <button
@@ -490,38 +494,36 @@ export default function Profile() {
           </div>
 
           <div>
-            <label className="field-label">You're fine with…</label>
+            <label className="field-label">{t("profile.fineWith")}</label>
             <div style={chipContainer}>
-              {HELPER_TRAITS.map(({ key, label }) => (
+              {HELPER_TRAITS.map(({ key }) => (
                 <button
                   type="button"
                   key={key}
                   onClick={() => toggleChip(key, setHelperTraits, helperTraits)}
                   className={`chip ${helperTraits.includes(key) ? "chip--selected" : "chip--unselected"}`}
                 >
-                  {label}
+                  {t(`trait.${key}`)}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="field-label">Available right now (just this time)</label>
+            <label className="field-label">{t("profile.availableNow")}</label>
             <div style={{ fontSize: 13, color: "#475569", marginBottom: 6 }}>
               {availableUntil && Date.parse(availableUntil) > Date.now()
-                ? `You're available until ${new Date(availableUntil).toLocaleString([], {
-                    weekday: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}. New matching requests will pop up even outside your usual times.`
-                : "Your regular times below always apply. Use this when you're free outside them."}
+                ? t("profile.availableUntil", {
+                    time: date(availableUntil, { weekday: "short", hour: "2-digit", minute: "2-digit" }),
+                  })
+                : t("profile.regularApply")}
             </div>
             <div style={chipContainer}>
               {[
-                ["For 2 hours", 2],
-                ["For 4 hours", 4],
-                ["Rest of today", "today"],
-                ["Off", null],
+                [t("profile.for2h"), 2],
+                [t("profile.for4h"), 4],
+                [t("profile.restOfToday"), "today"],
+                [t("profile.off"), null],
               ].map(([label, value]) => (
                 <button
                   type="button"
@@ -551,12 +553,12 @@ export default function Profile() {
               }}
             />
             <label htmlFor="notify-matches" style={{ fontWeight: 600, cursor: "pointer" }}>
-              Notify me about matching requests
+              {t("profile.notify")}
             </label>
           </div>
         </div>
 
-        <label className="field-label">Your regular times (kept until you change them)</label>
+        <label className="field-label">{t("profile.regularTimes")}</label>
 
         <div
           style={{
@@ -577,33 +579,33 @@ export default function Profile() {
             style={{ fontWeight: 600, cursor: "pointer", textAlign: "left" }}
             onClick={() => setAvailableGeneral((v) => !v)}
           >
-            I’m generally available
+            {t("profile.generallyAvailable")}
           </span>
         </div>
 
         <div style={chipContainer}>
-          {TIME_SLOTS.map(({ key, label }) => (
+          {TIME_SLOTS.map(({ key }) => (
             <button
               type="button"
               key={key}
               onClick={() => setTimeSlots((prev) => ({ ...prev, [key]: !prev[key] }))}
               className={`chip ${timeSlots[key] ? "chip--selected" : "chip--unselected"}`}
             >
-              {label}
+              {t(`profile.slot.${key}`)}
             </button>
           ))}
         </div>
 
-        <label className="field-label">Preferred times (optional)</label>
+        <label className="field-label">{t("profile.preferredTimes")}</label>
         <input
           className="text-input"
           type="text"
           value={availabilityText}
           onChange={(e) => setAvailabilityText(e.target.value)}
-          placeholder="e.g., Mon–Fri after 18:00, Sat 10:00–16:00"
+          placeholder={t("profile.preferredPlaceholder")}
         />
 
-        <label className="field-label">Professional</label>
+        <label className="field-label">{t("profile.professionalLabel")}</label>
         <div
           style={{
             display: "flex",
@@ -623,60 +625,60 @@ export default function Profile() {
             style={{ fontWeight: 600, cursor: "pointer", textAlign: "left" }}
             onClick={() => setIsProfessional((v) => !v)}
           >
-            I am a professional (can provide certificates)
+            {t("profile.iAmPro")}
           </span>
         </div>
 
         {isProfessional && (
           <div className="field-block">
-            <label className="field-label">Certificates (optional)</label>
+            <label className="field-label">{t("profile.certificates")}</label>
             <input className="file-input" type="file" multiple />
             <div className="help-text">
-              You can upload certificates later. (MVP placeholder)
+              {t("profile.certLater")}
             </div>
           </div>
         )}
 
         <button type="submit" disabled={saving} style={saveButton}>
-          {saving ? "Saving…" : "Save Profile"}
+          {saving ? t("profile.saving") : t("profile.save")}
         </button>
       </form>
 
       <OwnerTasksSection
-        title="Open tasks"
+        title={t("profile.openTasks")}
         color="#7c3aed"
         tasks={openTasks}
-        emptyText="You have no open tasks."
+        emptyText={t("profile.noOpen")}
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
       <OwnerTasksSection
-        title="Assigned tasks"
+        title={t("profile.assigned")}
         color="#2563eb"
         tasks={assignedTasks}
-        emptyText="No tasks are assigned yet."
+        emptyText={t("profile.noAssigned")}
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
       <OwnerTasksSection
-        title="Done tasks"
+        title={t("profile.done")}
         color="#16a34a"
         tasks={doneTasks}
-        emptyText="No tasks are marked done yet."
+        emptyText={t("profile.noDone")}
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
         onOpenChat={(task) => navigate(`/chat/task/${task.id}/user/${task.assigned_helper_id}`)}
       />
       <OwnerTasksSection
-        title="Cancelled tasks"
+        title={t("profile.cancelled")}
         color="#f97316"
         tasks={cancelledTasks}
-        emptyText="No tasks are cancelled."
+        emptyText={t("profile.noCancelled")}
         onEdit={(taskId) => navigate(`/task/${taskId}/edit`)}
         onDelete={handleTaskDelete}
         onCancel={handleTaskCancel}
@@ -684,10 +686,10 @@ export default function Profile() {
       />
 
       <TasksSection
-        title="Tasks you helped with"
+        title={t("profile.helped")}
         color="#1d4ed8"
         tasks={helpedTasks}
-        emptyText="You haven't been accepted as a helper yet."
+        emptyText={t("profile.noHelped")}
         onOpen={(task) => navigate(`/chat/task/${task.id}/user/${task.user_id}`)}
       />
 
@@ -713,6 +715,9 @@ function OwnerTasksSection({
   onCancel,
   onOpenChat,
 }) {
+  const t = useT();
+  const labels = useLabels();
+  const { date } = useDates();
   return (
     <div style={{ marginTop: "2rem" }}>
       <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -735,14 +740,12 @@ function OwnerTasksSection({
               <div>
                 <p style={{ margin: "0 0 0.2rem 0", fontWeight: 600 }}>{task.title}</p>
                 <p style={{ margin: 0, color: "#475569" }}>
-                  {task.category || "No category"} ·{" "}
-                  {task.created_at
-                    ? new Date(task.created_at).toLocaleDateString()
-                    : "Date unknown"}
+                  {task.category ? labels.category(task.category) : t("profile.noCategory")} ·{" "}
+                  {task.created_at ? date(task.created_at) : t("profile.dateUnknown")}
                 </p>
                 {task.assigned_helper_id && (
                   <p style={{ margin: "0.2rem 0 0 0", color: "#64748b" }}>
-                    Helper: {task.helper_name}
+                    {t("profile.helper", { name: task.helper_name || t("profile.yourHelper") })}
                   </p>
                 )}
               </div>
@@ -757,18 +760,18 @@ function OwnerTasksSection({
                   textTransform: "capitalize",
                 }}
               >
-                {STATUS_LABEL[task.status || "open"] || task.status}
+                {statusLabel(t, task.status)}
               </span>
             </div>
             <div style={{ marginTop: "0.6rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               {(task.status || "open") === "open" && (
                 <button style={smallButton} onClick={() => onEdit(task.id)}>
-                  Edit
+                  {t("common.edit")}
                 </button>
               )}
               {task.assigned_helper_id && ["in_progress", "completed"].includes(task.status) && (
                 <button style={smallButton} onClick={() => onOpenChat(task)}>
-                  {task.status === "completed" ? "Open chat / review" : "Open chat / confirm done"}
+                  {task.status === "completed" ? t("profile.openChatReview") : t("profile.openChatConfirm")}
                 </button>
               )}
               {task.status !== "cancelled" && task.status !== "completed" && (
@@ -776,7 +779,7 @@ function OwnerTasksSection({
                   style={smallButton}
                   onClick={() => onCancel(task.id)}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               )}
               {["open", "cancelled"].includes(task.status || "open") && (
@@ -784,7 +787,7 @@ function OwnerTasksSection({
                   style={smallDangerButton}
                   onClick={() => onDelete(task.id)}
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               )}
             </div>
@@ -795,6 +798,9 @@ function OwnerTasksSection({
 }
 
 function TasksSection({ title, color, tasks, emptyText, onOpen }) {
+  const t = useT();
+  const labels = useLabels();
+  const { date } = useDates();
   return (
     <div style={{ marginTop: "2rem" }}>
       <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -817,10 +823,8 @@ function TasksSection({ title, color, tasks, emptyText, onOpen }) {
               <div>
                 <p style={{ margin: "0 0 0.2rem 0", fontWeight: 600 }}>{task.title}</p>
                 <p style={{ margin: 0, color: "#475569" }}>
-                  {task.category || "No category"} ·{" "}
-                  {task.created_at
-                    ? new Date(task.created_at).toLocaleDateString()
-                    : "Date unknown"}
+                  {task.category ? labels.category(task.category) : t("profile.noCategory")} ·{" "}
+                  {task.created_at ? date(task.created_at) : t("profile.dateUnknown")}
                 </p>
               </div>
               <span
@@ -834,13 +838,13 @@ function TasksSection({ title, color, tasks, emptyText, onOpen }) {
                   textTransform: "capitalize",
                 }}
               >
-                {STATUS_LABEL[task.status || "open"] || task.status}
+                {statusLabel(t, task.status)}
               </span>
             </div>
             {onOpen && (
               <div style={{ marginTop: "0.6rem" }}>
                 <button style={smallButton} onClick={() => onOpen(task)}>
-                  Open chat
+                  {t("profile.openChat")}
                 </button>
               </div>
             )}
@@ -850,18 +854,7 @@ function TasksSection({ title, color, tasks, emptyText, onOpen }) {
   );
 }
 
-const STATUS_LABEL = {
-  open: "Open",
-  in_progress: "In progress",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
-
-const TIME_SLOTS = [
-  { key: "mornings", label: "Mornings" },
-  { key: "weekday_evenings", label: "Weekday evenings" },
-  { key: "weekends", label: "Weekends" },
-];
+const TIME_SLOTS = [{ key: "mornings" }, { key: "weekday_evenings" }, { key: "weekends" }];
 
 // availability is jsonb. Older rows may hold a JSON-encoded string, plain
 // text, or HelperSetup's old "weekdays_evenings" key; normalise them all.

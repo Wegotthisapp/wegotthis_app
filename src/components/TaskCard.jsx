@@ -1,29 +1,20 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { taskDistanceKm, formatAway } from "../lib/useViewerPosition";
-
-function formatDate(dateString) {
-  if (!dateString) return "";
-  const d = new Date(dateString);
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
+import { taskDistanceKm } from "../lib/useViewerPosition";
+import { useT, useLabels, useDates } from "../i18n";
+import { formatAway, formatPrice, statusLabel } from "../i18n/format";
 
 // How far the task is from the person looking at it. Without their location
 // we show the task's area instead (never the poster's search radius).
-function formatWhere(task, viewerPos) {
-  return formatAway(taskDistanceKm(task, viewerPos)) || task?.location_text || "";
-}
-
-function formatPrice(price_min, price_max, currency = "EUR") {
-  if (price_min == null && price_max == null) return "Price to be discussed";
-  const cur = currency || "EUR";
-  if (price_min != null && price_max != null) return `${price_min}-${price_max} ${cur}`;
-  if (price_min != null) return `From ${price_min} ${cur}`;
-  return `Up to ${price_max} ${cur}`;
+function formatWhere(t, task, viewerPos) {
+  return formatAway(t, taskDistanceKm(task, viewerPos)) || task?.location_text || "";
 }
 
 export default function TaskCard({ task, isOwn, user, viewerPos }) {
   const navigate = useNavigate();
+  const t = useT();
+  const labels = useLabels();
+  const { date } = useDates();
   const warnedMissingOwner = useRef(false);
 
   const isOpen = task?.status ? task.status === "open" : true;
@@ -49,9 +40,11 @@ export default function TaskCard({ task, isOwn, user, viewerPos }) {
     navigate(`/task/${task.id}`);
   };
 
-  const priceLabel = formatPrice(task?.price_min, task?.price_max, task?.currency);
-  const distanceLabel = formatWhere(task, viewerPos);
-  const postedLabel = task?.created_at ? `Posted on ${formatDate(task.created_at)}` : "";
+  const priceLabel = formatPrice(t, task);
+  const distanceLabel = formatWhere(t, task, viewerPos);
+  const postedLabel = task?.created_at
+    ? t("card.posted", { date: date(task.created_at, { day: "numeric", month: "short" }) })
+    : "";
 
   return (
     <div
@@ -69,12 +62,12 @@ export default function TaskCard({ task, isOwn, user, viewerPos }) {
     >
       <div style={styles.topRow}>
         <div style={styles.leftTop}>
-          {task?.category && <span style={styles.category}>{task.category}</span>}
-          {isOwn && <span style={styles.badge}>My task</span>}
+          {task?.category && <span style={styles.category}>{labels.category(task.category)}</span>}
+          {isOwn && <span style={styles.badge}>{t("card.myTask")}</span>}
         </div>
       </div>
 
-      <h3 style={styles.title}>{task?.title || "Task"}</h3>
+      <h3 style={styles.title}>{task?.title || t("card.task")}</h3>
 
       {task?.description && (
         <p style={styles.description}>
@@ -87,7 +80,7 @@ export default function TaskCard({ task, isOwn, user, viewerPos }) {
           <span style={styles.price}>{priceLabel}</span>
           {distanceLabel && <span style={styles.meta}>{distanceLabel}</span>}
           {postedLabel && <span style={styles.meta}>{postedLabel}</span>}
-          {!isOpen && <span style={styles.statusTag}>{task?.status || "unavailable"}</span>}
+          {!isOpen && <span style={styles.statusTag}>{statusLabel(t, task?.status)}</span>}
         </div>
 
         <div style={styles.actionCol}>
@@ -108,7 +101,7 @@ export default function TaskCard({ task, isOwn, user, viewerPos }) {
               }}
               disabled={!task?.user_id || !isOpen}
             >
-              Chat with this person
+              {t("card.chat")}
             </button>
           )}
           <div style={styles.arrow}>&rarr;</div>

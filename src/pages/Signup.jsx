@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import { useT, authErrorKey } from "../i18n";
 
 export default function Signup() {
   const nav = useNavigate();
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -18,13 +20,13 @@ export default function Signup() {
 
     // The name is shown publicly, so it must not be an email address.
     const name = fullName.trim();
-    if (!name) { setErr("Please enter your name."); return; }
+    if (!name) { setErr(t("signup.needName")); return; }
     if (!agreed) {
-      setErr("Please confirm you're 18 or older and agree to the Terms and Privacy policy.");
+      setErr(t("signup.needAgree"));
       return;
     }
     if (name.includes("@")) {
-      setErr("Please use your name, not your email address. Other people will see it.");
+      setErr(t("signup.notEmail"));
       return;
     }
     setLoading(true);
@@ -44,7 +46,8 @@ export default function Signup() {
       options: { emailRedirectTo: siteUrl + "/auth", data: { full_name: name } }
     });
     if (error) {
-      setErr(error.message);
+      const k = authErrorKey(error.message);
+      setErr(k ? t(k) : error.message);
       setLoading(false);
       return;
     }
@@ -54,25 +57,25 @@ export default function Signup() {
       await supabase.rpc("save_my_profile", { p: { full_name: name } });
       nav("/profile");
     } else {
-      setMsg("Check your email to confirm your account.");
+      setMsg(t("signup.checkEmail"));
     }
     setLoading(false);
   };
 
   return (
     <div className="auth-container">
-      <h2>Create account</h2>
+      <h2>{t("signup.title")}</h2>
       <form onSubmit={onSubmit}>
         <input
-          type="text" placeholder="Full name"
+          type="text" placeholder={t("signup.name")}
           value={fullName} onChange={(e)=>setFullName(e.target.value)} required
         />
         <input
-          type="email" placeholder="Email"
+          type="email" placeholder={t("login.email")}
           value={email} onChange={(e)=>setEmail(e.target.value)} required
         />
         <input
-          type="password" placeholder="Password"
+          type="password" placeholder={t("login.password")}
           value={password} onChange={(e)=>setPassword(e.target.value)} required
         />
         <label style={{ display: "flex", gap: 8, alignItems: "flex-start", textAlign: "left", fontSize: 14, margin: "8px 0" }}>
@@ -83,16 +86,19 @@ export default function Signup() {
             style={{ width: "auto", marginTop: 3 }}
           />
           <span>
-            I'm 18 or older and I agree to the <Link to="/terms" target="_blank">Terms of use</Link>{" "}
-            and the <Link to="/privacy" target="_blank">Privacy policy</Link>.
+            {t("signup.agreeBefore")} <Link to="/terms" target="_blank">{t("signup.terms")}</Link>{" "}
+            {t("signup.and")} <Link to="/privacy" target="_blank">{t("signup.privacy")}</Link>.
           </span>
         </label>
         <button disabled={loading} type="submit">
-          {loading ? "Signing up..." : "Sign up"}
+          {loading ? t("signup.busy") : t("signup.submit")}
         </button>
       </form>
       {err && <p style={{color:"red"}}>{err}</p>}
       {msg && <p>{msg}</p>}
+      <p style={{ marginTop: 16 }}>
+        {t("signup.haveAccount")} <Link to="/login">{t("login.title")}</Link>
+      </p>
     </div>
   );
 }

@@ -1,18 +1,11 @@
 // Blocking and reporting (see supabase/account_safety.sql).
 
 import { supabase } from "./supabaseClient";
+import { currentLang, translate } from "../i18n";
 
 export const BLOCKS_CHANGED_EVENT = "jagodoo:blocks-changed";
 
-export const REPORT_REASONS = [
-  { key: "scam", label: "Scam or asking for money outside the app" },
-  { key: "harassment", label: "Harassment or threats" },
-  { key: "inappropriate", label: "Inappropriate or offensive content" },
-  { key: "unsafe", label: "Unsafe or illegal task" },
-  { key: "no_show", label: "Didn't show up / didn't keep the deal" },
-  { key: "fake_profile", label: "Fake profile" },
-  { key: "other", label: "Something else" },
-];
+export const REPORT_REASONS = ["scam", "harassment", "inappropriate", "unsafe", "no_show", "fake_profile", "other"];
 
 let cache = null; // { userId, ids: Set }
 
@@ -35,7 +28,7 @@ function changed() {
 export async function blockUser(userId) {
   const { data } = await supabase.auth.getUser();
   const uid = data?.user?.id;
-  if (!uid) throw new Error("Please log in first.");
+  if (!uid) throw new Error(translate(currentLang(), "safety.loginFirst"));
   const { error } = await supabase.from("user_blocks").insert({ blocker_id: uid, blocked_id: userId });
   if (error && error.code !== "23505") throw new Error(error.message);
   changed();
@@ -53,7 +46,7 @@ export async function unblockUser(userId) {
 export async function sendReport({ reportedUserId, taskId, reason, details }) {
   const { data } = await supabase.auth.getUser();
   const uid = data?.user?.id;
-  if (!uid) throw new Error("Please log in first.");
+  if (!uid) throw new Error(translate(currentLang(), "safety.loginFirst"));
   const { error } = await supabase.from("reports").insert({
     reporter_id: uid,
     reported_user_id: reportedUserId || null,

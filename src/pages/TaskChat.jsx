@@ -9,12 +9,8 @@ import { TASK_FLOW_FIELDS } from "../lib/taskFlow";
 import SafetyActions from "../components/SafetyActions";
 import { BLOCKS_CHANGED_EVENT, getBlockedIds } from "../lib/safety";
 
-const STATUS_LABEL = {
-  open: "Open",
-  in_progress: "In progress",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
+import { useLang, noteText } from "../i18n";
+import { formatPrice, statusLabel } from "../i18n/format";
 
 // For the task owner: everyone who has a chat about this task, with how many
 // chats the owner has with each of them in total.
@@ -43,7 +39,7 @@ async function loadResponders(taskId, meId) {
 
   return convs.map((c, i) => ({
     id: ids[i],
-    name: nameById.get(ids[i]) || "Someone",
+    name: nameById.get(ids[i]) || null,
     chats: chatCount.get(c.id) || 1,
   }));
 }
@@ -51,6 +47,7 @@ async function loadResponders(taskId, meId) {
 export default function TaskChat() {
   const { taskId, otherUserId } = useParams();
   const navigate = useNavigate();
+  const { t, lang } = useLang();
   const listRef = useRef(null);
 
   const { user: me, loading: authLoading } = useAuth();
@@ -119,7 +116,7 @@ export default function TaskChat() {
       setMessages([]);
 
       if (!taskId) {
-        setErr("Missing task id in chat URL.");
+        setErr(t("chat.badLink"));
         setLoading(false);
         return;
       }
@@ -133,7 +130,7 @@ export default function TaskChat() {
       if (cancelled) return;
 
       if (taskErr || !taskRow) {
-        setErr(taskErr?.message || "Task not found.");
+        setErr(taskErr?.message || t("chat.notFound"));
         setLoading(false);
         return;
       }
@@ -150,13 +147,13 @@ export default function TaskChat() {
         otherUserId || (taskRow.user_id !== me.id ? taskRow.user_id : null);
 
       if (!resolvedPeerUserId) {
-        setErr("Missing other user in chat URL. Use /chat/task/:taskId/user/:otherUserId.");
+        setErr(t("chat.badLink"));
         setLoading(false);
         return;
       }
 
       if (resolvedPeerUserId === me.id) {
-        setErr("You can't start a chat with yourself. Open your chats from the inbox.");
+        setErr(t("chat.self"));
         setLoading(false);
         return;
       }
@@ -171,7 +168,7 @@ export default function TaskChat() {
         if (cancelled) return;
 
         if (!resolvedConversationId) {
-          setErr("Resolver did not return a conversation id.");
+          setErr(t("chat.couldNotOpen"));
           setLoading(false);
           return;
         }
@@ -190,7 +187,7 @@ export default function TaskChat() {
       } catch (resolverError) {
         if (cancelled) return;
         console.error("resolveConversationId failed", resolverError);
-        setErr(resolverError?.message || "Could not open conversation.");
+        setErr(t("chat.couldNotOpen"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -227,7 +224,7 @@ export default function TaskChat() {
       // Blocked chats are refused by the database's security rules.
       setErr(
         /row-level security/i.test(msgErr.message)
-          ? "You can't send messages in this chat."
+          ? t("chat.cantSend")
           : msgErr.message
       );
       setDraft(body);
@@ -329,7 +326,7 @@ export default function TaskChat() {
   if (!me && !authLoading) {
     return (
       <div style={{ maxWidth: 900, margin: "0 auto", padding: 24 }}>
-        <p style={{ color: "#ef4444" }}>{err || "Please log in"}</p>
+        <p style={{ color: "#ef4444" }}>{err || t("chat.pleaseLogin")}</p>
       </div>
     );
   }
@@ -337,7 +334,7 @@ export default function TaskChat() {
   if (loading || !conversationId) {
     return (
       <div style={{ maxWidth: 900, margin: "0 auto", padding: 24, color: "#111827" }}>
-        {err ? <div style={{ color: "#ef4444" }}>{err}</div> : "Loading chat..."}
+        {err ? <div style={{ color: "#ef4444" }}>{err}</div> : t("chat.loading")}
       </div>
     );
   }
@@ -346,8 +343,8 @@ export default function TaskChat() {
     <div style={{ maxWidth: 900, margin: "0 auto", padding: 24, color: "#111827" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
-          <h2 style={{ margin: 0, color: "#111827" }}>Chat</h2>
-          <div style={{ color: "#475569", marginTop: 6 }}>Chat about this task only.</div>
+          <h2 style={{ margin: 0, color: "#111827" }}>{t("chat.title")}</h2>
+          <div style={{ color: "#475569", marginTop: 6 }}>{t("chat.sub")}</div>
         </div>
 
         <button
@@ -362,7 +359,7 @@ export default function TaskChat() {
             cursor: "pointer",
           }}
         >
-          Back
+          {t("common.back")}
         </button>
       </div>
 
@@ -387,16 +384,13 @@ export default function TaskChat() {
 
           <div style={{ marginTop: 12, display: "flex", gap: 18, flexWrap: "wrap" }}>
             <div>
-              <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900 }}>STATUS</div>
-              <div style={{ fontWeight: 900, marginTop: 4 }}>{STATUS_LABEL[task.status || "open"] || task.status}</div>
+              <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900 }}>{t("chat.status")}</div>
+              <div style={{ fontWeight: 900, marginTop: 4 }}>{statusLabel(t, task.status)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900 }}>PRICE</div>
+              <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900 }}>{t("chat.price")}</div>
               <div style={{ fontWeight: 900, marginTop: 4 }}>
-                {task.price_min != null || task.price_max != null
-                  ? `${task.price_min ?? ""}${task.price_min != null && task.price_max != null ? "-" : ""}${task.price_max ?? ""} ${task.currency || "EUR"}`
-                  : "-"}{" "}
-                {task.is_negotiable ? "(negotiable)" : ""}
+                {formatPrice(t, task)} {task.is_negotiable ? t("price.negotiable") : ""}
               </div>
             </div>
 
@@ -413,7 +407,7 @@ export default function TaskChat() {
                 cursor: "pointer",
               }}
             >
-              Open task
+              {t("chat.openTask")}
             </button>
           </div>
         </div>
@@ -422,7 +416,7 @@ export default function TaskChat() {
       {responders.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <div style={{ fontSize: 12, color: "#64748b", fontWeight: 900, marginBottom: 8 }}>
-            {responders.length === 1 ? "1 PERSON RESPONDED" : `${responders.length} PEOPLE RESPONDED`}
+            {responders.length === 1 ? t("chat.oneResponded") : t("chat.manyResponded", { n: responders.length })}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {responders.map((p) => {
@@ -435,7 +429,7 @@ export default function TaskChat() {
                   onClick={() => {
                     if (!active) navigate(`/chat/task/${taskId}/user/${p.id}`, { replace: true });
                   }}
-                  title={p.chats > 1 ? `You have ${p.chats} chats with ${p.name}` : undefined}
+                  title={p.chats > 1 ? t("chat.youHaveChats", { n: p.chats, name: p.name || t("common.someone") }) : undefined}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -449,7 +443,7 @@ export default function TaskChat() {
                     cursor: active ? "default" : "pointer",
                   }}
                 >
-                  {p.name}
+                  {p.name || t("common.someone")}
                   {p.chats > 1 && (
                     <span
                       style={{
@@ -482,14 +476,14 @@ export default function TaskChat() {
             onClick={() => navigate("/chat", { state: { personId: peerUserId } })}
             style={personAction(personColor(peerUserId))}
           >
-            See all chats{peerName ? ` with ${peerName}` : ""}
+            {peerName ? t("chat.seeAllWith", { name: peerName }) : t("chat.seeAll")}
           </button>
           <button
             type="button"
             onClick={() => navigate(`/profile/${peerUserId}`)}
             style={personAction(personColor(peerUserId))}
           >
-            See profile
+            {t("chat.seeProfile")}
           </button>
           <div style={{ marginLeft: "auto" }}>
             <SafetyActions userId={peerUserId} userName={peerName} taskId={taskId} />
@@ -499,7 +493,7 @@ export default function TaskChat() {
 
       {iBlocked && (
         <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "#fef2f2", color: "#991b1b" }}>
-          You blocked {peerName || "this person"}. Unblock them to send messages again.
+          {t("chat.youBlocked", { name: peerName || t("inbox.thisPerson") })}
         </div>
       )}
 
@@ -528,7 +522,8 @@ export default function TaskChat() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {messages.map((m) => {
               const mine = m.sender_id === me.id;
-              const text = m.body ?? m.content ?? "";
+              const raw = m.body ?? m.content ?? "";
+              const text = m.type === "system" ? noteText(lang, raw) : raw;
 
               if (m.type === "system") {
                 return (
@@ -573,7 +568,7 @@ export default function TaskChat() {
             })}
           </div>
         ) : (
-          <div style={{ color: "#475569", fontWeight: 700 }}>No messages yet in this thread.</div>
+          <div style={{ color: "#475569", fontWeight: 700 }}>{t("chat.empty")}</div>
         )}
       </div>
 
@@ -581,7 +576,7 @@ export default function TaskChat() {
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Write a message..."
+          placeholder={t("chat.placeholder")}
           disabled={!conversationId || sending || iBlocked}
           style={{
             flex: 1,
@@ -611,7 +606,7 @@ export default function TaskChat() {
             opacity: !conversationId || sending || !draft.trim() ? 0.5 : 1,
           }}
         >
-          Send
+          {t("chat.send")}
         </button>
       </div>
 

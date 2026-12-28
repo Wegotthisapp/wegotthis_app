@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../auth/useAuth";
-import { formatKm, isAvailableNow, loadMatchProfile, matchTask } from "../lib/matching";
+import { isAvailableNow, loadMatchProfile, matchTask } from "../lib/matching";
+import { currentLang, translate, useT, useLabels } from "../i18n";
+import { formatAway } from "../i18n/format";
 import { BLOCKS_CHANGED_EVENT, getBlockedIds } from "../lib/safety";
 
 export const PROFILE_SAVED_EVENT = "jagodoo:profile-saved";
@@ -12,6 +14,8 @@ export const PROFILE_SAVED_EVENT = "jagodoo:profile-saved";
 // and need push setup with Apple/Google.)
 export default function MatchNotifier() {
   const { user } = useAuth();
+  const t = useT();
+  const labels = useLabels();
   const navigate = useNavigate();
   const [toasts, setToasts] = useState([]);
   const profileRef = useRef(null);
@@ -63,8 +67,9 @@ export default function MatchNotifier() {
         // A system notification too, if the browser allows it and the tab is in the background.
         if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
           try {
-            const n = new Notification("New request near you", {
-              body: `${task.title} · ${formatKm(match.distance)}`,
+            const tt = (k, v) => translate(currentLang(), k, v);
+            const n = new Notification(tt("match.kicker"), {
+              body: `${task.title} · ${formatAway(tt, match.distance)}`,
               tag: task.id,
             });
             n.onclick = () => {
@@ -91,9 +96,9 @@ export default function MatchNotifier() {
     <div style={styles.stack}>
       {toasts.map(({ task, distance }) => (
         <div key={task.id} style={styles.toast} role="status">
-          <div style={styles.kicker}>New request near you · {formatKm(distance)}</div>
+          <div style={styles.kicker}>{t("match.kicker")} · {formatAway(t, distance)}</div>
           <div style={styles.title}>{task.title}</div>
-          {task.category && <div style={styles.meta}>{task.category}{task.location_text ? ` · ${task.location_text}` : ""}</div>}
+          {task.category && <div style={styles.meta}>{labels.category(task.category)}{task.location_text ? ` · ${task.location_text}` : ""}</div>}
           <div style={styles.actions}>
             <button
               style={styles.primary}
@@ -102,7 +107,7 @@ export default function MatchNotifier() {
                 navigate(`/chat/task/${task.id}/user/${task.user_id}`);
               }}
             >
-              Chat now
+              {t("match.chatNow")}
             </button>
             <button
               style={styles.secondary}
@@ -111,9 +116,9 @@ export default function MatchNotifier() {
                 navigate(`/task/${task.id}`);
               }}
             >
-              See request
+              {t("match.see")}
             </button>
-            <button style={styles.close} onClick={() => dismiss(task.id)} aria-label="Dismiss">
+            <button style={styles.close} onClick={() => dismiss(task.id)} aria-label={t("match.dismiss")}>
               ×
             </button>
           </div>

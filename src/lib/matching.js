@@ -134,8 +134,3 @@ export async function loadMatchingTasks(profile) {
     .sort((a, b) => a.match.distance - b.match.distance)
     .map(({ task, match }) => ({ ...task, distance_km: match.distance }));
 }
-
-export function formatKm(km) {
-  if (km < 1) return "under 1 km away";
-  return `${km.toFixed(1)} km away`;
-}

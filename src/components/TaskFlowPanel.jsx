@@ -9,8 +9,10 @@ import {
   leaveReview,
   loadMyReview,
 } from "../lib/taskFlow";
+import { useT } from "../i18n";
 
 export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,7 +22,7 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
   const status = task.status || "open";
   const helperId = task.assigned_helper_id;
   const isPair = helperId && (iAmOwner ? peerId === helperId : meId === helperId);
-  const name = peerName || (iAmOwner ? "this person" : "the poster");
+  const name = peerName || (iAmOwner ? t("flow.thisPerson") : t("flow.thePoster"));
 
   async function run(action, question) {
     if (question && !window.confirm(question)) return;
@@ -43,7 +45,7 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
       peerId ? (
         <>
           <p style={styles.text}>
-            Agreed with {name}? Accept them as your helper. You can choose only one helper.
+            {t("flow.agreed", { name })}
           </p>
           <button
             style={styles.primary}
@@ -51,17 +53,17 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
             onClick={() =>
               run(
                 () => acceptHelper(task.id, peerId),
-                `Accept ${name} as the helper for "${task.title}"?`
+                t("flow.acceptQ", { name, title: task.title })
               )
             }
           >
-            Accept {name} as helper
+            {t("flow.accept", { name })}
           </button>
         </>
       ) : null
     ) : (
       <p style={styles.text}>
-        Agree the details here. When {name} accepts you as the helper, you'll see it in this chat.
+        {t("flow.waitAccept", { name })}
       </p>
     );
   } else if (status === "in_progress" && isPair) {
@@ -71,24 +73,23 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
     body = (
       <>
         <p style={styles.text}>
-          {iAmOwner ? `${name} is helping you with this task.` : `You're helping ${name} with this task.`}{" "}
-          When it's done, you both press "Confirm done".
+          {iAmOwner ? t("flow.helpingYou", { name }) : t("flow.youHelp", { name })} {t("flow.bothPress")}
         </p>
         <div style={styles.ticks}>
-          <span style={tick(ownerDone)}>{ownerDone ? "✓" : "…"} Poster confirmed</span>
-          <span style={tick(helperDone)}>{helperDone ? "✓" : "…"} Helper confirmed</span>
+          <span style={tick(ownerDone)}>{ownerDone ? "✓" : "…"} {t("flow.posterOk")}</span>
+          <span style={tick(helperDone)}>{helperDone ? "✓" : "…"} {t("flow.helperOk")}</span>
         </div>
         <div style={styles.row}>
           {!iConfirmed ? (
             <button
               style={styles.primary}
               disabled={busy}
-              onClick={() => run(() => confirmTaskDone(task.id), "Confirm this task is done?")}
+              onClick={() => run(() => confirmTaskDone(task.id), t("flow.confirmQ"))}
             >
-              Confirm done
+              {t("flow.confirm")}
             </button>
           ) : (
-            <span style={styles.waiting}>Waiting for {name} to confirm.</span>
+            <span style={styles.waiting}>{t("flow.waiting", { name })}</span>
           )}
           <button
             style={styles.secondary}
@@ -97,12 +98,12 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
               run(
                 () => releaseTask(task.id),
                 iAmOwner
-                  ? `Take the task back from ${name}? It will be open again for others.`
-                  : "Back out of this task? It will be open again for others."
+                  ? t("flow.takeBackQ", { name })
+                  : t("flow.backOutQ")
               )
             }
           >
-            {iAmOwner ? "Take task back" : "Back out"}
+            {iAmOwner ? t("flow.takeBack") : t("flow.backOut")}
           </button>
         </div>
       </>
@@ -111,16 +112,16 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
     body = (
       <p style={styles.text}>
         {iAmOwner
-          ? "You accepted someone else as the helper for this task."
-          : "Someone else is helping with this task."}
+          ? t("flow.otherHelperOwner")
+          : t("flow.otherHelper")}
       </p>
     );
   } else if (status === "completed" && isPair) {
     body = <ReviewBox taskId={task.id} meId={meId} name={name} />;
   } else if (status === "completed") {
-    body = <p style={styles.text}>This task is completed.</p>;
+    body = <p style={styles.text}>{t("flow.completed")}</p>;
   } else if (status === "cancelled") {
-    body = <p style={styles.text}>This task was cancelled.</p>;
+    body = <p style={styles.text}>{t("flow.cancelled")}</p>;
   }
 
   if (!body) return null;
@@ -134,6 +135,7 @@ export default function TaskFlowPanel({ task, meId, peerId, peerName, onChanged 
 }
 
 function ReviewBox({ taskId, meId, name }) {
+  const t = useT();
   const [existing, setExisting] = useState(undefined);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -148,19 +150,19 @@ function ReviewBox({ taskId, meId, name }) {
     };
   }, [taskId, meId]);
 
-  if (existing === undefined) return <p style={styles.text}>Task completed.</p>;
+  if (existing === undefined) return <p style={styles.text}>{t("review.done")}</p>;
 
   if (existing) {
     return (
       <p style={styles.text}>
-        Task completed. You gave {name} <Stars value={existing.rating} />. Thank you!
+        {t("review.gave", { name })} <Stars value={existing.rating} />. {t("review.thanks")}
       </p>
     );
   }
 
   async function submit() {
     if (!rating) {
-      setError("Choose 1 to 5 stars.");
+      setError(t("review.chooseStars"));
       return;
     }
     setBusy(true);
@@ -177,13 +179,13 @@ function ReviewBox({ taskId, meId, name }) {
 
   return (
     <>
-      <p style={styles.text}>Task completed! How was it with {name}?</p>
+      <p style={styles.text}>{t("review.how", { name })}</p>
       <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
             type="button"
-            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            aria-label={t("review.star", { n })}
             onClick={() => setRating(n)}
             style={{ ...styles.star, color: n <= rating ? "#f59e0b" : "#cbd5e1" }}
           >
@@ -196,11 +198,11 @@ function ReviewBox({ taskId, meId, name }) {
         onChange={(e) => setComment(e.target.value)}
         maxLength={1000}
         rows={3}
-        placeholder="A few words for others (optional)"
+        placeholder={t("review.placeholder")}
         style={styles.textarea}
       />
       <button style={styles.primary} disabled={busy} onClick={submit}>
-        Post review
+        {t("review.post")}
       </button>
       {error && <p style={styles.error}>{error}</p>}
     </>
@@ -208,9 +210,10 @@ function ReviewBox({ taskId, meId, name }) {
 }
 
 export function Stars({ value }) {
+  const t = useT();
   const v = Math.round(Number(value) || 0);
   return (
-    <span aria-label={`${v} out of 5 stars`} style={{ color: "#f59e0b", whiteSpace: "nowrap" }}>
+    <span aria-label={t("review.outOf", { n: v })} style={{ color: "#f59e0b", whiteSpace: "nowrap" }}>
       {"★".repeat(v)}
       <span style={{ color: "#cbd5e1" }}>{"★".repeat(5 - v)}</span>
     </span>

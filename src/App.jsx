@@ -20,6 +20,7 @@ import PublicProfile from "./pages/PublicProfile";
 import Privacy from "./pages/legal/Privacy";
 import Terms from "./pages/legal/Terms";
 import Footer from "./components/Footer";
+import { useT } from "./i18n";
 
 export default function App() {
   return (
@@ -54,11 +55,12 @@ export default function App() {
 }
 
 function NotFound() {
+  const t = useT();
   return (
     <div style={{ maxWidth: 600, margin: "3rem auto", padding: "0 16px", textAlign: "center" }}>
-      <h2>Page not found</h2>
-      <p>This page doesn't exist or has moved.</p>
-      <Link to="/">Back to home</Link>
+      <h2>{t("notFound.title")}</h2>
+      <p>{t("notFound.text")}</p>
+      <Link to="/">{t("notFound.home")}</Link>
     </div>
   );
 }
