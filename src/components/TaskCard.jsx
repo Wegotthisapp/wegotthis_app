@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { taskDistanceKm, formatAway } from "../lib/useViewerPosition";
 
 function formatDate(dateString) {
   if (!dateString) return "";
@@ -7,12 +8,10 @@ function formatDate(dateString) {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-function formatDistance(max_distance_km) {
-  if (max_distance_km == null) return "Distance not specified";
-  const km = Number(max_distance_km);
-  if (Number.isNaN(km)) return "Distance not specified";
-  if (km < 1) return "< 1 km away";
-  return `${km.toFixed(1)} km away`;
+// How far the task is from the person looking at it. Without their location
+// we show the task's area instead (never the poster's search radius).
+function formatWhere(task, viewerPos) {
+  return formatAway(taskDistanceKm(task, viewerPos)) || task?.location_text || "";
 }
 
 function formatPrice(price_min, price_max, currency = "EUR") {
@@ -23,7 +22,7 @@ function formatPrice(price_min, price_max, currency = "EUR") {
   return `Up to ${price_max} ${cur}`;
 }
 
-export default function TaskCard({ task, isOwn, user }) {
+export default function TaskCard({ task, isOwn, user, viewerPos }) {
   const navigate = useNavigate();
   const warnedMissingOwner = useRef(false);
 
@@ -51,7 +50,7 @@ export default function TaskCard({ task, isOwn, user }) {
   };
 
   const priceLabel = formatPrice(task?.price_min, task?.price_max, task?.currency);
-  const distanceLabel = formatDistance(task?.max_distance_km);
+  const distanceLabel = formatWhere(task, viewerPos);
   const postedLabel = task?.created_at ? `Posted on ${formatDate(task.created_at)}` : "";
 
   return (
@@ -86,7 +85,7 @@ export default function TaskCard({ task, isOwn, user }) {
       <div style={styles.bottomRow}>
         <div style={styles.infoCol}>
           <span style={styles.price}>{priceLabel}</span>
-          <span style={styles.meta}>{distanceLabel}</span>
+          {distanceLabel && <span style={styles.meta}>{distanceLabel}</span>}
           {postedLabel && <span style={styles.meta}>{postedLabel}</span>}
           {!isOpen && <span style={styles.statusTag}>{task?.status || "unavailable"}</span>}
         </div>

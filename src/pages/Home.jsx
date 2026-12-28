@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions } from "../lib/constants";
 import CategoryRow from "../components/CategoryRow";
 import RequestsForYou from "../components/RequestsForYou";
 import { BRAND } from "../config/brand";
+import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
 
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -33,28 +33,12 @@ export default function Home() {
 
   const [user, setUser] = useState(null);
 
-  const [userPosition, setUserPosition] = useState(null);
-  const [geoError, setGeoError] = useState(null);
-
-  // 1) User geolocation
-  useEffect(() => {
-    let cancelled = false;
-
-    Geolocation.getCurrentPosition()
-      .then((pos) => {
-        if (cancelled) return;
-        setUserPosition([pos.coords.latitude, pos.coords.longitude]);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setGeoError("Unable to fetch your location. Using Milan as fallback.");
-        setUserPosition([45.4642, 9.19]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // 1) Where the viewer is (shared with the other pages, asked once).
+  const { position: userPosition, ready: geoReady } = useViewerPosition();
+  const geoError =
+    geoReady && !userPosition
+      ? "We couldn't get your location, so distances aren't shown. The map starts in Milan."
+      : null;
 
   // 2) Logged-in user + tasks
   useEffect(() => {
@@ -106,8 +90,14 @@ export default function Home() {
 
   const center = userPosition || [45.4642, 9.19];
 
-  // 3) Group by category
-  const groupedByCategory = tasks.reduce((acc, task) => {
+  // 3) Group by category, nearest first when we know where the viewer is.
+  const byDistance = userPosition
+    ? [...tasks].sort(
+        (a, b) =>
+          (taskDistanceKm(a, userPosition) ?? Infinity) - (taskDistanceKm(b, userPosition) ?? Infinity)
+      )
+    : tasks;
+  const groupedByCategory = byDistance.reduce((acc, task) => {
     const cat = task.category || "Other";
     if (!acc[cat]) acc[cat] = [];
     acc[cat].push(task);
@@ -175,6 +165,7 @@ export default function Home() {
               title={category}
               tasks={groupedByCategory[category]}
               user={user}
+              viewerPos={userPosition}
             />
           ))
         )}
@@ -287,7 +278,7 @@ const styles = {
     boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
     transition: "transform 0.2s, box-shadow 0.2s",
   },
-  error: { color: "red", textAlign: "center" },
+  error: { color: "#b45309", textAlign: "center" },
   mapTitle: { textAlign: "center", marginTop: "2.5rem", fontSize: "1.8rem" },
   mapWrapper: {
     height: "400px",

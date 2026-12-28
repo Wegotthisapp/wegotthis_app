@@ -95,6 +95,7 @@ export default function Navbar() {
       <div className="navbar-right">
         {/* Always visible */}
         <Link to="/">Home</Link>
+        <Link to="/tasks">Browse</Link>
         <Link to="/map">Map</Link>
 
         {/* Visible ONLY when logged in */}

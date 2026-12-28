@@ -292,3 +292,32 @@ label.checkbox-row span {
   font-size: 0.95rem;
   color: #555;
 }
+
+/* Task details page: side by side on wide screens, stacked on phones. */
+.task-details-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.task-details-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.task-details-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 700px) {
+  .task-details-header {
+    flex-direction: column;
+  }
+  .task-details-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .task-details-grid {
+    grid-template-columns: 1fr;
+  }
+}

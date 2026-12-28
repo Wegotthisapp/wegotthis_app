@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { categoryOptions } from "../lib/constants";
 import TaskCard from "../components/TaskCard";
 import { useAuth } from "../auth/useAuth";
+import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
 
 export default function Tasks() {
   const { user } = useAuth();
+  const { position } = useViewerPosition();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,7 +21,7 @@ export default function Tasks() {
       let query = supabase
         .from("tasks")
         .select(
-          "id, user_id, title, description, category, status, price_min, price_max, currency, max_distance_km, created_at"
+          "id, user_id, title, description, category, status, price_min, price_max, currency, created_at, location_text, location_lat, location_lng"
         )
         .eq("status", "open")
         .order("created_at", { ascending: false })
@@ -40,9 +42,20 @@ export default function Tasks() {
     })();
   }, [selectedCategory]);
 
+  // Nearest first when we know where the viewer is; otherwise newest first.
+  const sorted = useMemo(() => {
+    if (!position) return tasks;
+    return [...tasks].sort(
+      (a, b) => (taskDistanceKm(a, position) ?? Infinity) - (taskDistanceKm(b, position) ?? Infinity)
+    );
+  }, [tasks, position]);
+
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "1.5rem 1rem" }}>
-      <h2 style={{ marginBottom: "1rem" }}>Browse Tasks</h2>
+      <h2 style={{ marginBottom: "0.25rem" }}>Browse tasks</h2>
+      <p style={{ marginTop: 0, marginBottom: "1rem", color: "#64748b", fontSize: "0.9rem" }}>
+        {position ? "Nearest first." : "Newest first. Allow location to see the nearest first."}
+      </p>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1.25rem" }}>
         <button
@@ -77,12 +90,13 @@ export default function Tasks() {
             gap: "1rem",
           }}
         >
-          {tasks.map((task) => (
+          {sorted.map((task) => (
             <TaskCard
               key={task.id}
               task={task}
               isOwn={!!user?.id && task.user_id === user.id}
               user={user}
+              viewerPos={position}
             />
           ))}
         </div>
