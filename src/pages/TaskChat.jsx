@@ -286,6 +286,27 @@ export default function TaskChat() {
     };
   }, [conversationId, me?.id, taskId]);
 
+  // Keep the task's stage fresh even if a live update is missed: re-check when
+  // the person comes back to the tab, and every 10 seconds while the task is
+  // still moving (open or in progress).
+  const liveStatus = task?.status;
+  useEffect(() => {
+    if (!taskId || !me?.id) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reloadTask();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    const timer =
+      liveStatus === "open" || liveStatus === "in_progress" ? setInterval(reloadTask, 10000) : null;
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      if (timer) clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, me?.id, liveStatus]);
+
   const peerName = responders.find((p) => p.id === peerUserId)?.name || peerProfileName;
 
   if (!me && !authLoading) {
