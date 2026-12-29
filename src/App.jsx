@@ -20,6 +20,7 @@ import PublicProfile from "./pages/PublicProfile";
 import Privacy from "./pages/legal/Privacy";
 import Terms from "./pages/legal/Terms";
 import Footer from "./components/Footer";
+import VerifyPhone from "./pages/VerifyPhone";
 import { useT } from "./i18n";
 
 export default function App() {
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/task/:id/edit" element={<ProtectedRoute><AddTask /></ProtectedRoute>} />
         <Route path="/profile/:userId" element={<PublicProfile />} />
         <Route path="/auth" element={<Auth />} />
+        <Route path="/verify-phone" element={<ProtectedRoute><VerifyPhone /></ProtectedRoute>} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/helper-setup" element={<Navigate to="/profile" replace />} />

@@ -5,6 +5,7 @@ import { loadReviewsFor } from "../lib/taskFlow";
 import { Stars } from "../components/TaskFlowPanel";
 import SafetyActions from "../components/SafetyActions";
 import { useT, useLabels, useDates } from "../i18n";
+import { loadVerifiedIds } from "../lib/phone";
 
 export default function PublicProfile() {
   const { userId } = useParams(); // MUST match the route
@@ -15,6 +16,7 @@ export default function PublicProfile() {
   const [error, setError] = useState("");
   const [profile, setProfile] = useState(null);
   const [reviews, setReviews] = useState([]);
+  const [phoneOk, setPhoneOk] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -52,7 +54,10 @@ export default function PublicProfile() {
     }
 
     loadProfile();
-    if (userId) loadReviewsFor(userId).then(setReviews);
+    if (userId) {
+      loadReviewsFor(userId).then(setReviews);
+      loadVerifiedIds([userId]).then((ids) => setPhoneOk(ids.has(userId)));
+    }
   }, [userId]);
 
   if (loading) return <div style={{ padding: 20 }}>{t("profile.loading")}</div>;
@@ -69,6 +74,9 @@ export default function PublicProfile() {
   return (
     <div style={{ padding: 20, maxWidth: 800, margin: "0 auto" }}>
       <h2>{profile.full_name || t("common.user")}</h2>
+      {phoneOk && (
+        <p style={{ marginTop: -8, color: "#15803d", fontWeight: 600 }}>✓ {t("phone.badge")}</p>
+      )}
       <div style={{ marginBottom: 12 }}>
         <SafetyActions userId={profile.id} userName={profile.full_name} />
       </div>

@@ -8,6 +8,8 @@ import LocationPicker from "../components/LocationPicker";
 import { roundCoord } from "../lib/geo";
 import { useLang, useLabels } from "../i18n";
 import { formatPrice } from "../i18n/format";
+import { usePhoneVerified } from "../lib/phone";
+import PhoneGate from "../components/PhoneGate";
 
 
 // Used for both creating a task (/add-task) and editing one (/task/:id/edit).
@@ -18,6 +20,7 @@ export default function AddTask() {
   const { id: editId } = useParams();
   const isEdit = Boolean(editId);
   const { user, loading: authLoading } = useAuth();
+  const phoneVerified = usePhoneVerified();
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -274,6 +277,15 @@ export default function AddTask() {
     return (
       <div style={containerStyle}>
         {loadError ? <p style={{ color: "#b91c1c" }}>{loadError}</p> : <p>{t("add.loading")}</p>}
+      </div>
+    );
+  }
+
+  if (!isEdit && phoneVerified === false) {
+    return (
+      <div style={containerStyle}>
+        <h2 style={{ textAlign: "center", marginBottom: "1rem" }}>{t("add.titleNew")}</h2>
+        <PhoneGate textKey="phone.gatePost" />
       </div>
     );
   }

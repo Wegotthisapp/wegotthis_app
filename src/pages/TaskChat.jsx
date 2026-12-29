@@ -7,6 +7,8 @@ import { personColor } from "../data/inbox";
 import TaskFlowPanel from "../components/TaskFlowPanel";
 import { TASK_FLOW_FIELDS } from "../lib/taskFlow";
 import SafetyActions from "../components/SafetyActions";
+import PhoneGate from "../components/PhoneGate";
+import { usePhoneVerified } from "../lib/phone";
 import { BLOCKS_CHANGED_EVENT, getBlockedIds } from "../lib/safety";
 
 import { useLang, noteText } from "../i18n";
@@ -51,6 +53,7 @@ export default function TaskChat() {
   const listRef = useRef(null);
 
   const { user: me, loading: authLoading } = useAuth();
+  const phoneVerified = usePhoneVerified();
   const [task, setTask] = useState(null);
   const [peerUserId, setPeerUserId] = useState(null);
   const [responders, setResponders] = useState([]);
@@ -572,6 +575,9 @@ export default function TaskChat() {
         )}
       </div>
 
+      {phoneVerified === false ? (
+        <PhoneGate textKey="phone.gateChat" />
+      ) : (
       <div style={{ marginTop: 12, display: "flex", gap: 10 }}>
         <input
           value={draft}
@@ -609,6 +615,7 @@ export default function TaskChat() {
           {t("chat.send")}
         </button>
       </div>
+      )}
 
       {err && <div style={{ marginTop: 12, color: "#ef4444" }}>{err}</div>}
     </div>

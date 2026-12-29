@@ -11,11 +11,14 @@ import { Stars } from "../components/TaskFlowPanel";
 import AccountSettings from "../components/AccountSettings";
 import { useT, useLabels, useDates } from "../i18n";
 import { statusLabel } from "../i18n/format";
+import { usePhoneVerified } from "../lib/phone";
+import { Link } from "react-router-dom";
 
 export default function Profile() {
   const t = useT();
   const labels = useLabels();
   const { date } = useDates();
+  const phoneVerified = usePhoneVerified();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -338,6 +341,18 @@ export default function Profile() {
         {userEmail && (
           <p style={{ margin: 0 }}>
             <strong>{t("profile.email")}</strong> {userEmail}
+          </p>
+        )}
+        {phoneVerified != null && (
+          <p style={{ margin: "0.25rem 0 0 0" }}>
+            <strong>{t("phone.status")}</strong>{" "}
+            {phoneVerified ? (
+              <span style={{ color: "#15803d" }}>{t("phone.statusOk")}</span>
+            ) : (
+              <>
+                {t("phone.statusNo")} · <Link to="/verify-phone">{t("phone.statusAction")}</Link>
+              </>
+            )}
           </p>
         )}
         <p style={{ margin: "0.25rem 0 0 0" }}>
