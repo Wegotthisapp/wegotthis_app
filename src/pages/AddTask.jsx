@@ -6,18 +6,15 @@ import { useAuth } from "../auth/useAuth";
 import { postApi } from "../lib/apiBase";
 import LocationPicker from "../components/LocationPicker";
 import { roundCoord } from "../lib/geo";
+import { useLang, useLabels } from "../i18n";
+import { formatPrice } from "../i18n/format";
 
-const formatSuggestedPrice = (min, max, currency) => {
-  const cur = currency || "EUR";
-  if (min && max) return `${min}–${max} ${cur}`;
-  if (min) return `From ${min} ${cur}`;
-  if (max) return `Up to ${max} ${cur}`;
-  return "";
-};
 
 // Used for both creating a task (/add-task) and editing one (/task/:id/edit).
 export default function AddTask() {
   const navigate = useNavigate();
+  const { t, lang } = useLang();
+  const labels = useLabels();
   const { id: editId } = useParams();
   const isEdit = Boolean(editId);
   const { user, loading: authLoading } = useAuth();
@@ -70,9 +67,9 @@ export default function AddTask() {
       if (cancelled) return;
 
       if (error || !data) {
-        setLoadError(error?.message || "Task not found, or it isn't yours.");
+        setLoadError(t("add.notYours"));
       } else if ((data.status || "open") !== "open") {
-        setLoadError("Only open tasks can be edited.");
+        setLoadError(t("add.onlyOpen"));
       } else {
         setTitle(data.title || "");
         setDescription(data.description || "");
@@ -97,14 +94,12 @@ export default function AddTask() {
 
   const handleAiDescription = async () => {
     if (!title && !category) {
-      setDescription(
-        "This task requires general assistance. More details can be discussed with the helper."
-      );
+      setDescription(t("add.fallbackGeneric"));
       return;
     }
 
     try {
-      const response = await postApi("/api/generateDescription", { title, category });
+      const response = await postApi("/api/generateDescription", { title, category, lang });
 
       const data = await response.json();
 
@@ -113,16 +108,10 @@ export default function AddTask() {
         return;
       }
 
-      setDescription(
-        `I need help with: ${title || "this task"}. We can discuss specifics such as what needs to be done, timing, and compensation.`
-      );
+      setDescription(t("add.fallbackNeed", { title: title || t("add.thisTask") }));
     } catch (err) {
       console.error("AI description error", err);
-      setDescription(
-        `I'm looking for someone to help with ${title || "this task"}${
-          category ? ` (${category})` : ""
-        }. We can discuss details such as timing, tools, and compensation.`
-      );
+      setDescription(t("add.fallbackNeed", { title: title || t("add.thisTask") }));
     }
   };
 
@@ -186,7 +175,7 @@ export default function AddTask() {
     setLoading(true);
 
     if (!user) {
-      alert("You must be logged in to create a task.");
+      alert(t("add.mustLogin"));
       setLoading(false);
       return;
     }
@@ -231,7 +220,7 @@ export default function AddTask() {
       setLoading(false);
 
       if (error) {
-        alert("Error saving task: " + error.message);
+        alert(t("add.saveError", { error: error.message }));
         return;
       }
 
@@ -252,11 +241,11 @@ export default function AddTask() {
     setLoading(false);
 
     if (error) {
-      alert("Error creating task: " + error.message);
+      alert(t("add.createError", { error: error.message }));
       return;
     }
 
-    alert("Task created!");
+    alert(t("add.created"));
 
     // Reset once
     setTitle("");
@@ -284,7 +273,7 @@ export default function AddTask() {
   if (isEdit && (loadingTask || loadError)) {
     return (
       <div style={containerStyle}>
-        {loadError ? <p style={{ color: "#b91c1c" }}>{loadError}</p> : <p>Loading task…</p>}
+        {loadError ? <p style={{ color: "#b91c1c" }}>{loadError}</p> : <p>{t("add.loading")}</p>}
       </div>
     );
   }
@@ -292,13 +281,13 @@ export default function AddTask() {
   return (
     <div style={containerStyle}>
       <h2 style={{ textAlign: "center", marginBottom: "1rem" }}>
-        {isEdit ? "Edit Task" : "Add a New Task"}
+        {isEdit ? t("add.titleEdit") : t("add.titleNew")}
       </h2>
 
       <form onSubmit={handleSubmit} style={formStyle}>
         <input
           type="text"
-          placeholder="Title"
+          placeholder={t("add.title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
@@ -307,14 +296,14 @@ export default function AddTask() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
           <textarea
-            placeholder="Description"
+            placeholder={t("add.description")}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
             style={inputStyle}
           />
           <button type="button" onClick={handleAiDescription} style={aiButtonStyle}>
-            ✨ Suggest Description
+            {t("add.aiDescription")}
           </button>
         </div>
 
@@ -324,16 +313,16 @@ export default function AddTask() {
           required
           style={inputStyle}
         >
-          <option value="">-- Select Category --</option>
+          <option value="">{t("add.selectCategory")}</option>
           {categoryOptions.map((cat) => (
             <option key={cat} value={cat}>
-              {cat}
+              {labels.category(cat)}
             </option>
           ))}
         </select>
 
         <div>
-          <label>Tools (click to select):</label>
+          <label>{t("add.tools")}</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.5rem" }}>
             {toolsOptions.map((tool) => (
               <div
@@ -348,7 +337,7 @@ export default function AddTask() {
                   cursor: "pointer",
                 }}
               >
-                {tool}
+                {labels.tool(tool)}
               </div>
             ))}
           </div>
@@ -359,7 +348,7 @@ export default function AddTask() {
             type="number"
             min="0"
             step="0.5"
-            placeholder="Min price"
+            placeholder={t("add.minPrice")}
             value={priceMin}
             onChange={(e) => setPriceMin(e.target.value)}
             style={{ ...inputStyle, flex: 1 }}
@@ -368,14 +357,14 @@ export default function AddTask() {
             type="number"
             min="0"
             step="0.5"
-            placeholder="Max price"
+            placeholder={t("add.maxPrice")}
             value={priceMax}
             onChange={(e) => setPriceMax(e.target.value)}
             style={{ ...inputStyle, flex: 1 }}
           />
           <input
             type="text"
-            placeholder="Currency"
+            placeholder={t("add.currency")}
             value={currency}
             readOnly
             style={{ ...inputStyle, width: "120px", backgroundColor: "#f8fafc" }}
@@ -383,12 +372,18 @@ export default function AddTask() {
         </div>
 
         <button type="button" onClick={handleAiPrice} style={aiButtonStyle}>
-          ✨ Suggest Price
+          {t("add.aiPrice")}
         </button>
 
-        {formatSuggestedPrice(priceMin, priceMax, currency) && (
+        {(priceMin || priceMax) && (
           <p style={{ margin: 0, color: "#555" }}>
-            Suggested: {formatSuggestedPrice(priceMin, priceMax, currency)}
+            {t("add.suggested", {
+              value: formatPrice(t, {
+                price_min: priceMin || null,
+                price_max: priceMax || null,
+                currency,
+              }),
+            })}
           </p>
         )}
 
@@ -410,7 +405,7 @@ export default function AddTask() {
             type="number"
             min="0"
             step="0.1"
-            placeholder="Search radius"
+            placeholder={t("add.radius")}
             value={distanceValue}
             onChange={(e) => setDistanceValue(e.target.value)}
             style={{ ...inputStyle, flex: 1 }}
@@ -420,17 +415,17 @@ export default function AddTask() {
             onChange={(e) => setDistanceUnit(e.target.value)}
             style={{ ...inputStyle, width: "140px" }}
           >
-            <option value="km">Kilometers</option>
-            <option value="m">Meters</option>
+            <option value="km">{t("add.km")}</option>
+            <option value="m">{t("add.m")}</option>
           </select>
         </div>
 
         <p style={{ margin: "0", color: "#555", fontSize: "0.9rem" }}>
-          We store this in km; meters will be converted.
+          {t("add.radiusHint")}
         </p>
 
         <button type="submit" disabled={loading} style={buttonStyle}>
-          {loading ? (isEdit ? "Saving..." : "Creating...") : isEdit ? "Save Changes" : "Create Task"}
+          {loading ? (isEdit ? t("add.saving") : t("add.creating")) : isEdit ? t("add.saveChanges") : t("add.create")}
         </button>
       </form>
     </div>

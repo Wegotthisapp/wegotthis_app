@@ -5,23 +5,19 @@ import { useAuth } from "../auth/useAuth";
 import { MapContainer, TileLayer, Circle } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { APPROX_RADIUS_M } from "../lib/geo";
-import { useViewerPosition, taskDistanceKm, formatAway } from "../lib/useViewerPosition";
+import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
+import { useT, useLabels, useDates } from "../i18n";
+import { formatAway, formatPrice, statusLabel } from "../i18n/format";
 import SafetyActions from "../components/SafetyActions";
 
-const formatCompensation = (task) => {
-  if (task.barter) return "Barter";
-  if (task.price_min == null && task.price_max == null) return "Price to be discussed";
-  const cur = task.currency || "EUR";
-  if (task.price_min != null && task.price_max != null)
-    return `${task.price_min}–${task.price_max} ${cur}`;
-  if (task.price_min != null) return `From ${task.price_min} ${cur}`;
-  return `Up to ${task.price_max} ${cur}`;
-};
 
 export default function TaskDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const t = useT();
+  const labels = useLabels();
+  const { dateTime } = useDates();
   const { position } = useViewerPosition();
 
   const [task, setTask] = useState(null);
@@ -65,7 +61,7 @@ export default function TaskDetails() {
         return;
       }
       if (!taskData) {
-        setErrorMsg("Task not found (no row returned)");
+        setErrorMsg("notFound");
         return;
       }
 
@@ -100,11 +96,16 @@ export default function TaskDetails() {
   };
 
 
-  if (errorMsg) return <div style={{ padding: 16 }}>Error: {errorMsg}</div>;
-  if (!task) return <div style={{ padding: 16 }}>Loading…</div>;
+  if (errorMsg)
+    return (
+      <div style={{ padding: 16 }}>
+        {errorMsg === "notFound" ? t("details.notFound") : t("details.error", { error: errorMsg })}
+      </div>
+    );
+  if (!task) return <div style={{ padding: 16 }}>{t("common.loading")}</div>;
 
-  const distanceLabel = formatAway(taskDistanceKm(task, position));
-  const displayName = poster?.full_name || poster?.id?.slice(0, 8) || "Anonymous";
+  const distanceLabel = formatAway(t, taskDistanceKm(task, position));
+  const displayName = poster?.full_name || poster?.id?.slice(0, 8) || t("common.someone");
   const avatarInitial = displayName.charAt(0).toUpperCase();
 
   return (
@@ -114,11 +115,12 @@ export default function TaskDetails() {
         <div>
           <h2 style={{ marginBottom: 8 }}>{task.title}</h2>
           <div style={{ opacity: 0.8, marginBottom: 8 }}>
-            <span>Status: {task.status}</span> · <span>Category: {task.category}</span>
+            <span>{t("details.status", { value: statusLabel(t, task.status) })}</span> ·{" "}
+            <span>{t("details.category", { value: labels.category(task.category) })}</span>
           </div>
           {task.created_at && (
             <div style={{ opacity: 0.7, fontSize: 14 }}>
-              Posted: {new Date(task.created_at).toLocaleString()}
+              {t("details.posted", { value: dateTime(task.created_at) })}
             </div>
           )}
         </div>
@@ -132,7 +134,7 @@ export default function TaskDetails() {
                   onClick={() => navigate(`/task/${task.id}/edit`)}
                   style={{ padding: "10px 14px", cursor: "pointer" }}
                 >
-                  Edit task
+                  {t("details.edit")}
                 </button>
               )}
               <button
@@ -140,9 +142,9 @@ export default function TaskDetails() {
                 onClick={() => navigate("/chat")}
                 style={{ padding: "10px 14px", cursor: "pointer" }}
               >
-                View chats
+                {t("details.viewChats")}
               </button>
-              <div style={{ fontSize: 14, opacity: 0.8 }}>This is your task.</div>
+              <div style={{ fontSize: 14, opacity: 0.8 }}>{t("details.yours")}</div>
             </>
           ) : (
             <button
@@ -150,7 +152,7 @@ export default function TaskDetails() {
               onClick={goToChat}
               style={{ padding: "10px 14px", cursor: "pointer" }}
             >
-              Chat with this person
+              {t("card.chat")}
             </button>
           )}
 
@@ -159,7 +161,7 @@ export default function TaskDetails() {
             onClick={() => navigate(-1)}
             style={{ padding: "10px 14px", cursor: "pointer" }}
           >
-            Back
+            {t("common.back")}
           </button>
           {!isMyTask && (
             <SafetyActions
@@ -178,27 +180,27 @@ export default function TaskDetails() {
       <div className="task-details-grid">
         {/* Left: Task */}
         <div style={{ border: "1px solid #eee", borderRadius: 12, padding: 16 }}>
-          <h3 style={{ marginTop: 0 }}>Details</h3>
+          <h3 style={{ marginTop: 0 }}>{t("details.details")}</h3>
 
           <p style={{ whiteSpace: "pre-wrap" }}>
-            {task.description || "No description provided."}
+            {task.description || t("details.noDescription")}
           </p>
 
           <div style={{ marginTop: 12 }}>
-            <strong>Compensation: </strong>
+            <strong>{t("details.compensation")} </strong>
             <span>
-              {formatCompensation(task)} {task.is_negotiable ? "(negotiable)" : ""}
+              {formatPrice(t, task)} {task.is_negotiable ? t("price.negotiable") : ""}
             </span>
           </div>
 
           <div style={{ marginTop: 12 }}>
-            <strong>Location: </strong>
-            {task.location_text ? <span>{task.location_text}</span> : <span>Not specified</span>}
+            <strong>{t("details.location")} </strong>
+            {task.location_text ? <span>{task.location_text}</span> : <span>{t("details.notSpecified")}</span>}
           </div>
 
           {distanceLabel && (
             <div style={{ marginTop: 12 }}>
-              <strong>Distance: </strong>
+              <strong>{t("details.distance")} </strong>
               <span>{distanceLabel}</span>
             </div>
           )}
@@ -224,17 +226,17 @@ export default function TaskDetails() {
                 </MapContainer>
               </div>
               <div style={{ fontSize: 13, opacity: 0.7, marginTop: 6 }}>
-                Approximate area. The exact address is shared in the chat.
+                {t("details.approx")}
               </div>
             </div>
           ) : (
-            <div style={{ marginTop: 12, fontSize: 14, opacity: 0.7 }}>No location set.</div>
+            <div style={{ marginTop: 12, fontSize: 14, opacity: 0.7 }}>{t("details.noLocation")}</div>
           )}
         </div>
 
         {/* Right: Poster */}
         <div style={{ border: "1px solid #eee", borderRadius: 12, padding: 16 }}>
-          <h3 style={{ marginTop: 0 }}>Posted by</h3>
+          <h3 style={{ marginTop: 0 }}>{t("details.postedBy")}</h3>
 
           {poster ? (
             <>
@@ -274,12 +276,12 @@ export default function TaskDetails() {
                   onClick={() => navigate(`/profile/${poster.id}`)}
                   style={{ padding: "10px 14px", cursor: "pointer", width: "100%" }}
                 >
-                  View profile
+                  {t("details.viewProfile")}
                 </button>
               </div>
             </>
           ) : (
-            <div style={{ fontSize: 14, opacity: 0.8 }}>Poster info not available yet.</div>
+            <div style={{ fontSize: 14, opacity: 0.8 }}>{t("details.noPoster")}</div>
           )}
         </div>
       </div>

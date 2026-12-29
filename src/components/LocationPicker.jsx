@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, Circle, useMap, useMapEvents } from "react-lea
 import "leaflet/dist/leaflet.css";
 import { Geolocation } from "@capacitor/geolocation";
 import { APPROX_RADIUS_M, reverseArea, roundCoord, searchPlaces } from "../lib/geo";
+import { useT } from "../i18n";
 
 const DEFAULT_CENTER = [45.4642, 9.19]; // Milan
 
@@ -35,11 +36,14 @@ export default function LocationPicker({
   lng,
   label,
   onChange,
-  title = "Where is the task?",
-  hint = `Only an approximate area (about ${APPROX_RADIUS_M} m) is shown to others. Your exact address is never saved — share it in the chat once you've picked a helper.`,
+  title,
+  hint,
   showLabel = true,
   radiusKm = null,
 }) {
+  const t = useT();
+  const shownTitle = title ?? t("loc.title");
+  const shownHint = hint ?? t("loc.hint", { m: APPROX_RADIUS_M });
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState("");
@@ -62,7 +66,7 @@ export default function LocationPicker({
       const pos = await Geolocation.getCurrentPosition();
       await setPoint(pos.coords.latitude, pos.coords.longitude);
     } catch (err) {
-      setError(err?.message || "Could not get your location. Search an address or tap the map instead.");
+      setError(t("loc.locFailed"));
     } finally {
       setBusy("");
     }
@@ -76,9 +80,9 @@ export default function LocationPicker({
     try {
       const found = await searchPlaces(query.trim());
       setResults(found);
-      if (!found.length) setError("No places found. Try a street, area or postcode.");
+      if (!found.length) setError(t("loc.noResults"));
     } catch (err) {
-      setError(err?.message || "Search failed.");
+      setError(t("loc.searchFailed"));
     } finally {
       setBusy("");
     }
@@ -86,12 +90,12 @@ export default function LocationPicker({
 
   return (
     <div style={box}>
-      <div style={{ fontWeight: 700 }}>{title}</div>
-      <div style={hintStyle}>{hint}</div>
+      <div style={{ fontWeight: 700 }}>{shownTitle}</div>
+      <div style={hintStyle}>{shownHint}</div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" onClick={useMyLocation} disabled={!!busy} style={primaryBtn}>
-          {busy === "locating" ? "Getting location…" : "Use my approximate location"}
+          {busy === "locating" ? t("loc.locating") : t("loc.useMine")}
         </button>
         {point && (
           <button
@@ -99,7 +103,7 @@ export default function LocationPicker({
             onClick={() => onChange({ lat: null, lng: null, label })}
             style={secondaryBtn}
           >
-            Remove location
+            {t("loc.remove")}
           </button>
         )}
       </div>
@@ -113,11 +117,11 @@ export default function LocationPicker({
           onKeyDown={(e) => {
             if (e.key === "Enter") runSearch(e);
           }}
-          placeholder="Search a street, area or postcode"
+          placeholder={t("loc.searchPlaceholder")}
           style={{ ...input, flex: 1 }}
         />
         <button type="button" onClick={runSearch} disabled={!!busy || !query.trim()} style={secondaryBtn}>
-          {busy === "searching" ? "Searching…" : "Search"}
+          {busy === "searching" ? t("loc.searching") : t("loc.search")}
         </button>
       </div>
 
@@ -141,7 +145,7 @@ export default function LocationPicker({
 
       {error && <div style={{ color: "#b91c1c", fontSize: 14 }}>{error}</div>}
 
-      <div style={hintStyle}>Or tap the map to place the area.</div>
+      <div style={hintStyle}>{t("loc.tapMap")}</div>
       <div style={{ height: 240, borderRadius: 10, overflow: "hidden", border: "1px solid #e2e8f0" }}>
         <MapContainer center={point || DEFAULT_CENTER} zoom={point ? 15 : 12} style={{ height: "100%", width: "100%" }}>
           <TileLayer
@@ -161,10 +165,10 @@ export default function LocationPicker({
 
       {showLabel && (
       <label style={{ display: "block" }}>
-        Area name shown on the task (optional)
+        {t("loc.areaLabel")}
         <input
           type="text"
-          placeholder="e.g. Brera, Milano"
+          placeholder={t("loc.areaPlaceholder")}
           value={label || ""}
           onChange={(e) => onChange({ lat, lng, label: e.target.value })}
           style={{ ...input, marginTop: 6 }}

@@ -1,11 +1,13 @@
 import TaskCard from "./TaskCard";
+import { useLabels } from "../i18n";
 
 export default function CategoryRow({ title, tasks, user, viewerPos }) {
+  const labels = useLabels();
   if (!tasks || tasks.length === 0) return null;
 
   return (
     <section style={styles.section}>
-      <h2 style={styles.title}>{title}</h2>
+      <h2 style={styles.title}>{labels.category(title)}</h2>
 
       <div style={styles.row}>
         {tasks.map((task) => (

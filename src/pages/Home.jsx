@@ -7,17 +7,12 @@ import RequestsForYou from "../components/RequestsForYou";
 import { BRAND } from "../config/brand";
 import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
 import { getBlockedIds, withoutBlocked } from "../lib/safety";
+import { useT, useLabels } from "../i18n";
+import { formatPrice as priceText } from "../i18n/format";
 
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
-const formatPrice = (min, max, currency = "EUR") => {
-  if (min == null && max == null) return null;
-  const cur = currency || "EUR";
-  if (min != null && max != null) return `${min}-${max} ${cur}`;
-  if (min != null) return `From ${min} ${cur}`;
-  return `Up to ${max} ${cur}`;
-};
 
 function SetViewToUser({ position }) {
   const map = useMap();
@@ -28,6 +23,8 @@ function SetViewToUser({ position }) {
 }
 
 export default function Home() {
+  const t = useT();
+  const labels = useLabels();
   const [tasks, setTasks] = useState([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
   const [tasksError, setTasksError] = useState("");
@@ -38,7 +35,7 @@ export default function Home() {
   const { position: userPosition, ready: geoReady } = useViewerPosition();
   const geoError =
     geoReady && !userPosition
-      ? "We couldn't get your location, so distances aren't shown. The map starts in Milan."
+      ? t("home.noLocation")
       : null;
 
   // 2) Logged-in user + tasks
@@ -129,21 +126,21 @@ export default function Home() {
 
         {!user?.id ? (
           <p style={styles.heroSubtitle}>
-            Post a task in seconds and get help from people nearby.
+            {t("home.signedOutText")}
           </p>
         ) : (
           <p style={styles.heroSubtitle}>
-            Welcome back to your local help hub. Create or answer tasks in your area.
+            {t("home.signedInText")}
           </p>
         )}
 
         {!user?.id ? (
           <Link to="/signup" style={styles.ctaLink}>
-            <button style={styles.ctaButton}>Create Your First Task</button>
+            <button style={styles.ctaButton}>{t("home.ctaFirst")}</button>
           </Link>
         ) : (
           <Link to="/add-task" style={styles.ctaLink}>
-            <button style={styles.ctaButton}>Create a New Task</button>
+            <button style={styles.ctaButton}>{t("home.ctaNew")}</button>
           </Link>
         )}
       </section>
@@ -151,14 +148,14 @@ export default function Home() {
       <RequestsForYou />
 
       {geoError && <p style={styles.error}>{geoError}</p>}
-      {tasksError && <p style={styles.error}>Error loading tasks: {tasksError}</p>}
+      {tasksError && <p style={styles.error}>{t("home.loadError", { error: tasksError })}</p>}
 
       {/* Category rows */}
       <section style={{ marginTop: "2rem" }}>
         {loadingTasks ? (
-          <p>Loading tasks…</p>
+          <p>{t("home.loading")}</p>
         ) : sortedCategories.length === 0 ? (
-          <p>No tasks yet. Be the first one to create a task!</p>
+          <p>{t("home.empty")}</p>
         ) : (
           sortedCategories.map((category) => (
             <CategoryRow
@@ -173,7 +170,7 @@ export default function Home() {
       </section>
 
       {/* Map */}
-      <h2 style={styles.mapTitle}>Map of tasks</h2>
+      <h2 style={styles.mapTitle}>{t("home.mapTitle")}</h2>
       <div style={styles.mapWrapper}>
         <MapContainer center={center} zoom={13} style={styles.map}>
           <TileLayer
@@ -184,7 +181,7 @@ export default function Home() {
           {userPosition && (
             <>
               <Marker position={userPosition}>
-                <Popup>You are here</Popup>
+                <Popup>{t("home.youAreHere")}</Popup>
               </Marker>
               <SetViewToUser position={userPosition} />
             </>
@@ -193,7 +190,7 @@ export default function Home() {
           {tasks
             .filter((task) => task.location_lat && task.location_lng)
             .map((task) => {
-              const priceLabel = formatPrice(task.price_min, task.price_max, task.currency);
+              const priceLabel = priceText(t, task);
               return (
                 <Marker key={task.id} position={[task.location_lat, task.location_lng]}>
                   <Popup>
@@ -201,17 +198,17 @@ export default function Home() {
                     <br />
                     {task.category && (
                       <>
-                        <span>Category: {task.category}</span>
+                        <span>{t("home.popupCategory", { value: labels.category(task.category) })}</span>
                         <br />
                       </>
                     )}
                     {priceLabel && (
                       <>
-                        <span>Price: {priceLabel}</span>
+                        <span>{t("home.popupPrice", { value: priceLabel })}</span>
                         <br />
                       </>
                     )}
-                    {task.location_text && <span>Area: {task.location_text}</span>}
+                    {task.location_text && <span>{t("home.popupArea", { value: task.location_text })}</span>}
                   </Popup>
                 </Marker>
               );

@@ -4,9 +4,13 @@ import { supabase } from "../lib/supabaseClient";
 import { loadReviewsFor } from "../lib/taskFlow";
 import { Stars } from "../components/TaskFlowPanel";
 import SafetyActions from "../components/SafetyActions";
+import { useT, useLabels, useDates } from "../i18n";
 
 export default function PublicProfile() {
   const { userId } = useParams(); // MUST match the route
+  const t = useT();
+  const labels = useLabels();
+  const { date } = useDates();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [profile, setProfile] = useState(null);
@@ -38,7 +42,7 @@ export default function PublicProfile() {
         setError(error.message);
         setProfile(null);
       } else if (!data) {
-        setError("Profile not found.");
+        setError(t("public.notFound"));
         setProfile(null);
       } else {
         setProfile(data);
@@ -51,12 +55,12 @@ export default function PublicProfile() {
     if (userId) loadReviewsFor(userId).then(setReviews);
   }, [userId]);
 
-  if (loading) return <div style={{ padding: 20 }}>Loading profile…</div>;
+  if (loading) return <div style={{ padding: 20 }}>{t("profile.loading")}</div>;
 
   if (error) {
     return (
       <div style={{ padding: 20 }}>
-        <h2>Public Profile</h2>
+        <h2>{t("public.title")}</h2>
         <p>{error}</p>
       </div>
     );
@@ -64,7 +68,7 @@ export default function PublicProfile() {
 
   return (
     <div style={{ padding: 20, maxWidth: 800, margin: "0 auto" }}>
-      <h2>{profile.full_name || "User"}</h2>
+      <h2>{profile.full_name || t("common.user")}</h2>
       <div style={{ marginBottom: 12 }}>
         <SafetyActions userId={profile.id} userName={profile.full_name} />
       </div>
@@ -86,26 +90,28 @@ export default function PublicProfile() {
       {profile.bio && <p>{profile.bio}</p>}
 
       <div style={{ marginTop: 12 }}>
-        <strong>Can help with:</strong>{" "}
+        <strong>{t("public.canHelp")}</strong>{" "}
         {profile.helper_categories?.length
-          ? profile.helper_categories.join(", ")
+          ? profile.helper_categories.map(labels.category).join(", ")
           : "—"}
       </div>
 
       <div style={{ marginTop: 12 }}>
-        <strong>Tools:</strong>{" "}
-        {profile.helper_tools?.length ? profile.helper_tools.join(", ") : "—"}
+        <strong>{t("public.tools")}</strong>{" "}
+        {profile.helper_tools?.length ? profile.helper_tools.map(labels.tool).join(", ") : "—"}
       </div>
 
-      <h3 style={{ marginTop: 28 }}>Reviews</h3>
+      <h3 style={{ marginTop: 28 }}>{t("public.reviews")}</h3>
       {reviews.length === 0 ? (
-        <p style={{ color: "#64748b" }}>No reviews yet.</p>
+        <p style={{ color: "#64748b" }}>{t("public.noReviews")}</p>
       ) : (
         <>
           <p style={{ marginTop: 0 }}>
             <Stars value={reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length} />{" "}
-            {(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)} from{" "}
-            {reviews.length} review{reviews.length === 1 ? "" : "s"}
+            {t(reviews.length === 1 ? "public.fromOne" : "public.from", {
+              avg: (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1),
+              n: reviews.length,
+            })}
           </p>
           {reviews.map((r) => (
             <div
@@ -113,12 +119,12 @@ export default function PublicProfile() {
               style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 12, marginBottom: 10 }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                <strong>{r.reviewer_name}</strong>
+                <strong>{r.reviewer_name || t("common.someone")}</strong>
                 <Stars value={r.rating} />
               </div>
               {r.comment && <p style={{ margin: "6px 0 0 0", whiteSpace: "pre-wrap" }}>{r.comment}</p>}
               <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 6 }}>
-                {new Date(r.created_at).toLocaleDateString()}
+                {date(r.created_at)}
               </div>
             </div>
           ))}

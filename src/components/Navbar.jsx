@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { BRAND } from "../config/brand";
 import { useAuth } from "../auth/useAuth";
+import { LANGUAGES, useLang } from "../i18n";
 
 export default function Navbar() {
   const { user } = useAuth();
+  const { lang, setLang, t } = useLang();
   const [unreadCount, setUnreadCount] = useState(0);
   const navigate = useNavigate();
 
@@ -88,25 +90,25 @@ export default function Navbar() {
       <div className="navbar-left">
         <Link to="/">
           <h1>{BRAND.name}</h1>
-          <p>{BRAND.tagline}</p>
+          <p>{t("brand.tagline")}</p>
         </Link>
       </div>
 
       <div className="navbar-right">
         {/* Always visible */}
-        <Link to="/">Home</Link>
-        <Link to="/tasks">Browse</Link>
-        <Link to="/map">Map</Link>
+        <Link to="/">{t("nav.home")}</Link>
+        <Link to="/tasks">{t("nav.browse")}</Link>
+        <Link to="/map">{t("nav.map")}</Link>
 
         {/* Visible ONLY when logged in */}
         {user && (
           <>
-            <Link to="/add-task">Add Task</Link>
-            <Link to="/profile">Profile</Link>
+            <Link to="/add-task">{t("nav.addTask")}</Link>
+            <Link to="/profile">{t("nav.profile")}</Link>
             {/* <Link to="/social">Social</Link>   👈 HIDDEN */}
             {/* <Link to="/courses">Courses</Link> 👈 HIDDEN */}
             <Link to="/chat" style={{ position: "relative" }}>
-              Chat
+              {t("nav.chat")}
               {unreadCount > 0 && (
                 <span
                   style={{
@@ -132,17 +134,32 @@ export default function Navbar() {
         {!user ? (
           <div className="auth-buttons">
             <Link to="/login" className="login-btn">
-              Login
+              {t("nav.login")}
             </Link>
             <Link to="/signup" className="login-btn">
-              Register
+              {t("nav.register")}
             </Link>
           </div>
         ) : (
           <button onClick={handleLogout} className="login-btn">
-            Logout
+            {t("nav.logout")}
           </button>
         )}
+
+        <span className="lang-switch" role="group" aria-label={t("nav.language")}>
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              title={l.name}
+              aria-pressed={lang === l.code}
+              className={lang === l.code ? "lang-btn lang-btn--on" : "lang-btn"}
+              onClick={() => setLang(l.code)}
+            >
+              {l.label}
+            </button>
+          ))}
+        </span>
       </div>
     </nav>
   );

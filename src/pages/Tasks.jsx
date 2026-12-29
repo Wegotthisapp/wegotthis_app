@@ -5,9 +5,12 @@ import TaskCard from "../components/TaskCard";
 import { useAuth } from "../auth/useAuth";
 import { useViewerPosition, taskDistanceKm } from "../lib/useViewerPosition";
 import { getBlockedIds, withoutBlocked } from "../lib/safety";
+import { useT, useLabels } from "../i18n";
 
 export default function Tasks() {
   const { user } = useAuth();
+  const t = useT();
+  const labels = useLabels();
   const { position } = useViewerPosition();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,9 +56,9 @@ export default function Tasks() {
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "1.5rem 1rem" }}>
-      <h2 style={{ marginBottom: "0.25rem" }}>Browse tasks</h2>
+      <h2 style={{ marginBottom: "0.25rem" }}>{t("browse.title")}</h2>
       <p style={{ marginTop: 0, marginBottom: "1rem", color: "#64748b", fontSize: "0.9rem" }}>
-        {position ? "Nearest first." : "Newest first. Allow location to see the nearest first."}
+        {position ? t("browse.nearest") : t("browse.newest")}
       </p>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1.25rem" }}>
@@ -63,7 +66,7 @@ export default function Tasks() {
           onClick={() => setSelectedCategory("")}
           style={chip(selectedCategory === "")}
         >
-          All categories
+          {t("browse.all")}
         </button>
         {categoryOptions.map((cat) => (
           <button
@@ -71,7 +74,7 @@ export default function Tasks() {
             onClick={() => setSelectedCategory(selectedCategory === cat ? "" : cat)}
             style={chip(selectedCategory === cat)}
           >
-            {cat}
+            {labels.category(cat)}
           </button>
         ))}
       </div>
@@ -80,9 +83,9 @@ export default function Tasks() {
       {error && <p style={{ color: "red" }}>{error}</p>}
 
       {loading ? (
-        <p>Loading tasks…</p>
+        <p>{t("home.loading")}</p>
       ) : tasks.length === 0 ? (
-        <p style={{ color: "#475569" }}>No tasks found. Try adjusting the filters.</p>
+        <p style={{ color: "#475569" }}>{t("browse.empty")}</p>
       ) : (
         <div
           style={{

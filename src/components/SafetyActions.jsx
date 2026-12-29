@@ -11,10 +11,12 @@ import {
   unblockUser,
   sendReport,
 } from "../lib/safety";
+import { useT } from "../i18n";
 
 export default function SafetyActions({ userId, userName, taskId, showBlock = true, compact = false }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const t = useT();
   const [blocked, setBlocked] = useState(false);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -29,23 +31,21 @@ export default function SafetyActions({ userId, userName, taskId, showBlock = tr
 
   if (!userId || user?.id === userId) return null;
 
-  const name = userName || "this person";
+  const name = userName || t("safety.thisPerson");
 
   async function toggleBlock() {
     if (!user?.id) return navigate("/login");
     try {
       if (blocked) {
         await unblockUser(userId);
-        setNotice(`${name} is unblocked.`);
+        setNotice(t("safety.unblocked", { name }));
       } else {
         if (
-          !window.confirm(
-            `Block ${name}? You won't be able to message each other, and you won't see their tasks. You can unblock them in your Profile.`
-          )
+          !window.confirm(t("safety.blockQ", { name }))
         )
           return;
         await blockUser(userId);
-        setNotice(`${name} is blocked.`);
+        setNotice(t("safety.blocked", { name }));
       }
     } catch (e) {
       setNotice(e.message);
@@ -60,11 +60,11 @@ export default function SafetyActions({ userId, userName, taskId, showBlock = tr
           style={compact ? styles.linkBtn : styles.btn}
           onClick={() => (user?.id ? setOpen(true) : navigate("/login"))}
         >
-          Report
+          {t("safety.report")}
         </button>
         {showBlock && (
           <button type="button" style={compact ? styles.linkBtn : styles.btn} onClick={toggleBlock}>
-            {blocked ? "Unblock" : "Block"}
+            {blocked ? t("safety.unblock") : t("safety.block")}
           </button>
         )}
         {notice && <span style={{ fontSize: 13, color: "#475569" }}>{notice}</span>}
@@ -76,7 +76,7 @@ export default function SafetyActions({ userId, userName, taskId, showBlock = tr
           onSend={async (reason, details) => {
             await sendReport({ reportedUserId: userId, taskId, reason, details });
             setOpen(false);
-            setNotice("Thank you. We'll look at your report.");
+            setNotice(t("safety.thanks"));
           }}
         />
       )}
@@ -85,6 +85,7 @@ export default function SafetyActions({ userId, userName, taskId, showBlock = tr
 }
 
 function ReportDialog({ name, onClose, onSend }) {
+  const t = useT();
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,7 +93,7 @@ function ReportDialog({ name, onClose, onSend }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (!reason) return setError("Choose a reason.");
+    if (!reason) return setError(t("safety.chooseReason"));
     setBusy(true);
     setError("");
     try {
@@ -106,20 +107,20 @@ function ReportDialog({ name, onClose, onSend }) {
   return (
     <div style={styles.backdrop} onClick={onClose}>
       <form style={styles.dialog} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h3 style={{ marginTop: 0 }}>Report {name}</h3>
+        <h3 style={{ marginTop: 0 }}>{t("safety.reportTitle", { name })}</h3>
         <p style={{ color: "#475569", marginTop: 0 }}>
-          Reports are private. {name} won't know who reported them.
+          {t("safety.private", { name })}
         </p>
-        {REPORT_REASONS.map((r) => (
-          <label key={r.key} style={styles.option}>
+        {REPORT_REASONS.map((key) => (
+          <label key={key} style={styles.option}>
             <input
               type="radio"
               name="reason"
-              value={r.key}
-              checked={reason === r.key}
-              onChange={() => setReason(r.key)}
+              value={key}
+              checked={reason === key}
+              onChange={() => setReason(key)}
             />{" "}
-            {r.label}
+            {t(`reason.${key}`)}
           </label>
         ))}
         <textarea
@@ -127,19 +128,19 @@ function ReportDialog({ name, onClose, onSend }) {
           onChange={(e) => setDetails(e.target.value)}
           maxLength={2000}
           rows={3}
-          placeholder="What happened? (optional)"
+          placeholder={t("safety.what")}
           style={styles.textarea}
         />
         <p style={{ fontSize: 13, color: "#64748b", margin: "0 0 10px 0" }}>
-          If someone is in danger, call the emergency number 112.
+          {t("safety.emergency")}
         </p>
         {error && <p style={{ color: "#b91c1c" }}>{error}</p>}
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
           <button type="button" style={styles.btn} onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" style={styles.primary} disabled={busy}>
-            Send report
+            {t("safety.send")}
           </button>
         </div>
       </form>

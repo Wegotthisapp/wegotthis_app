@@ -11,5 +11,5 @@ export const LEGAL = {
   address: "Salita Gubernatis 10, 92100 Agrigento, Italy", // postal address of the operator
   email: "lewandowska.jag@gmail.com", // contact email for privacy and support questions
   country: "Italy", // whose law applies, e.g. "Italy"
-  updated: "28 December 2026",
+  updated: "2026-12-28", // date the legal texts last changed
 };

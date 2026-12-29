@@ -4,26 +4,28 @@
 
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
+import { useT } from "../i18n";
 
 export default function Auth() {
   const { user, loading } = useAuth();
+  const t = useT();
 
   return (
     <div style={{ maxWidth: 420, margin: "3rem auto", padding: "0 1rem", textAlign: "center" }}>
       {loading ? (
-        <p>One moment…</p>
+        <p>{t("common.pleaseWait")}</p>
       ) : user ? (
         <>
-          <h2>Your email is confirmed</h2>
-          <p>Welcome to Jagodoo! Set up your profile so people know who you are.</p>
-          <Link to="/profile">Go to my profile</Link>
+          <h2>{t("auth.confirmedTitle")}</h2>
+          <p>{t("auth.confirmedText")}</p>
+          <Link to="/profile">{t("auth.goProfile")}</Link>
         </>
       ) : (
         <>
-          <h2>Almost there</h2>
-          <p>If you've just confirmed your email, log in to continue.</p>
+          <h2>{t("auth.almostTitle")}</h2>
+          <p>{t("auth.almostText")}</p>
           <p>
-            <Link to="/login">Log in</Link> · <Link to="/signup">Create an account</Link>
+            <Link to="/login">{t("login.title")}</Link> · <Link to="/signup">{t("signup.title")}</Link>
           </p>
         </>
       )}

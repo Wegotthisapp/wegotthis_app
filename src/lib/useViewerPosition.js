@@ -49,10 +49,3 @@ export function taskDistanceKm(task, position) {
   if (!position || task?.location_lat == null || task?.location_lng == null) return null;
   return distanceKm(position[0], position[1], Number(task.location_lat), Number(task.location_lng));
 }
-
-export function formatAway(km) {
-  if (km == null) return null;
-  if (km < 1) return "under 1 km away";
-  if (km < 10) return `${km.toFixed(1)} km away`;
-  return `${Math.round(km)} km away`;
-}

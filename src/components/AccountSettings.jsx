@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { BLOCKS_CHANGED_EVENT, unblockUser } from "../lib/safety";
+import { useT } from "../i18n";
 
 export default function AccountSettings({ userId }) {
   return (
@@ -15,6 +16,7 @@ export default function AccountSettings({ userId }) {
 }
 
 function BlockedPeople({ userId }) {
+  const t = useT();
   const [people, setPeople] = useState([]);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ function BlockedPeople({ userId }) {
       if (!ids.length) return setPeople([]);
       const { data: profiles } = await supabase.from("public_profiles").select("id, full_name").in("id", ids);
       const nameById = new Map((profiles || []).map((p) => [p.id, p.full_name]));
-      setPeople(ids.map((id) => ({ id, name: nameById.get(id) || "Someone" })));
+      setPeople(ids.map((id) => ({ id, name: nameById.get(id) || null })));
     };
     load();
     window.addEventListener(BLOCKS_CHANGED_EVENT, load);
@@ -37,15 +39,15 @@ function BlockedPeople({ userId }) {
 
   return (
     <div style={{ marginTop: "2.5rem" }}>
-      <h3>Blocked people</h3>
+      <h3>{t("account.blockedTitle")}</h3>
       {people.length === 0 ? (
-        <p style={{ color: "#475569" }}>You haven't blocked anyone.</p>
+        <p style={{ color: "#475569" }}>{t("account.noneBlocked")}</p>
       ) : (
         people.map((p) => (
           <div key={p.id} style={styles.row}>
-            <span>{p.name}</span>
+            <span>{p.name || t("common.someone")}</span>
             <button style={styles.small} onClick={() => unblockUser(p.id)}>
-              Unblock
+              {t("safety.unblock")}
             </button>
           </div>
         ))
@@ -56,6 +58,8 @@ function BlockedPeople({ userId }) {
 
 function DeleteAccount() {
   const navigate = useNavigate();
+  const t = useT();
+  const word = t("account.word");
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,36 +70,35 @@ function DeleteAccount() {
     setError("");
     const { error } = await supabase.rpc("delete_my_account");
     if (error) {
-      setError("Couldn't delete your account: " + error.message);
+      setError(t("account.failed", { error: error.message }));
       setBusy(false);
       return;
     }
     await supabase.auth.signOut();
-    alert("Your account and your data have been deleted.");
+    alert(t("account.done"));
     navigate("/", { replace: true });
   }
 
   return (
     <div style={styles.danger}>
-      <h3 style={{ marginTop: 0, color: "#991b1b" }}>Delete my account</h3>
+      <h3 style={{ marginTop: 0, color: "#991b1b" }}>{t("account.deleteTitle")}</h3>
       {!open ? (
         <button style={styles.dangerBtn} onClick={() => setOpen(true)}>
-          Delete my account…
+          {t("account.deleteOpen")}
         </button>
       ) : (
         <>
-          <p style={{ marginTop: 0 }}>This deletes, for good:</p>
+          <p style={{ marginTop: 0 }}>{t("account.deletesForGood")}</p>
           <ul style={{ marginTop: 0 }}>
-            <li>your profile and login</li>
-            <li>your tasks and all your chats</li>
-            <li>reviews about you</li>
+            <li>{t("account.item1")}</li>
+            <li>{t("account.item2")}</li>
+            <li>{t("account.item3")}</li>
           </ul>
           <p>
-            Reviews you wrote about others stay, without your name. Tasks you were helping with
-            open again for the person who posted them.
+            {t("account.stays")}
           </p>
           <p>
-            Type <strong>DELETE</strong> to confirm.
+            <strong>{t("account.type", { word })}</strong>
           </p>
           <input
             value={typed}
@@ -105,14 +108,14 @@ function DeleteAccount() {
           />
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <button style={styles.small} onClick={() => setOpen(false)} disabled={busy}>
-              Keep my account
+              {t("account.keep")}
             </button>
             <button
-              style={{ ...styles.dangerBtn, opacity: typed === "DELETE" ? 1 : 0.5 }}
-              disabled={typed !== "DELETE" || busy}
+              style={{ ...styles.dangerBtn, opacity: typed.trim().toUpperCase() === word ? 1 : 0.5 }}
+              disabled={typed.trim().toUpperCase() !== word || busy}
               onClick={remove}
             >
-              {busy ? "Deleting…" : "Delete everything"}
+              {busy ? t("account.deleting") : t("account.deleteAll")}
             </button>
           </div>
           {error && <p style={{ color: "#b91c1c" }}>{error}</p>}

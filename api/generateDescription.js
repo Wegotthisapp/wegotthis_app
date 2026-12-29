@@ -4,13 +4,14 @@ export default async function handler(req, res) {
   if (!(await guard(req, res))) return;
 
   try {
-    const { title, category } = req.body || {};
+    const { title, category, lang } = req.body || {};
+    const language = lang === "it" ? "Italian" : "English";
 
     const prompt = `
       Suggest a short, friendly task description for:
       Title: ${clip(title)}
       Category: ${clip(category, 40)}
-      Max 25 words.
+      Max 25 words. Write it in ${language}, in the first person, as the person asking for help.
     `;
 
     const apiRes = await fetch("https://api.openai.com/v1/chat/completions", {

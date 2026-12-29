@@ -9,14 +9,8 @@ import {
 import "leaflet/dist/leaflet.css";
 import { Geolocation } from "@capacitor/geolocation";
 import { supabase } from "../lib/supabaseClient";
-
-const formatPrice = (min, max, currency = "EUR") => {
-  if (min == null && max == null) return null;
-  const cur = currency || "EUR";
-  if (min != null && max != null) return `${min}-${max} ${cur}`;
-  if (min != null) return `From ${min} ${cur}`;
-  return `Up to ${max} ${cur}`;
-};
+import { useT, useLabels } from "../i18n";
+import { formatPrice } from "../i18n/format";
 
 function SetViewToUser({ position }) {
   const map = useMap();
@@ -29,6 +23,8 @@ function SetViewToUser({ position }) {
 }
 
 export default function MapPage() {
+  const t = useT();
+  const labels = useLabels();
   const [userPosition, setUserPosition] = useState(null);
   const [geoError, setGeoError] = useState(null);
 
@@ -49,7 +45,7 @@ export default function MapPage() {
       .catch((err) => {
         if (cancelled) return;
         console.error(err);
-        setGeoError(err?.message || "Unable to get your location.");
+        setGeoError(t("map.noLocation"));
       });
 
     return () => {
@@ -90,10 +86,10 @@ export default function MapPage() {
 
   return (
     <div className="container">
-      <h2>Map</h2>
+      <h2>{t("map.title")}</h2>
 
       {geoError && <p style={{ color: "red" }}>{geoError}</p>}
-      {tasksError && <p style={{ color: "red" }}>Error loading tasks: {tasksError}</p>}
+      {tasksError && <p style={{ color: "red" }}>{t("home.loadError", { error: tasksError })}</p>}
 
       <div style={{ height: "500px", width: "100%", marginTop: "1rem" }}>
         <MapContainer
@@ -111,7 +107,7 @@ export default function MapPage() {
           {userPosition && (
             <>
               <Marker position={userPosition}>
-                <Popup>Your Location</Popup>
+                <Popup>{t("map.you")}</Popup>
               </Marker>
               <SetViewToUser position={userPosition} />
             </>
@@ -119,7 +115,7 @@ export default function MapPage() {
 
           {/* Task markers */}
           {tasks.map((task) => {
-            const priceLabel = formatPrice(task.price_min, task.price_max, task.currency);
+            const priceLabel = formatPrice(t, task);
             return (
               <Marker
                 key={task.id}
@@ -128,8 +124,8 @@ export default function MapPage() {
                 <Popup>
                   <strong>{task.title}</strong>
                   <br />
-                  {task.category && <span>Category: {task.category}<br /></span>}
-                  {priceLabel && <span>Price: {priceLabel}</span>}
+                  {task.category && <span>{t("home.popupCategory", { value: labels.category(task.category) })}<br /></span>}
+                  {priceLabel && <span>{t("home.popupPrice", { value: priceLabel })}</span>}
                 </Popup>
               </Marker>
             );
@@ -138,10 +134,10 @@ export default function MapPage() {
       </div>
 
       {!userPosition && !geoError && (
-        <p style={{ marginTop: "1rem" }}>Fetching your location...</p>
+        <p style={{ marginTop: "1rem" }}>{t("map.locating")}</p>
       )}
       {tasksLoading && (
-        <p style={{ marginTop: "0.5rem" }}>Loading tasks on the map...</p>
+        <p style={{ marginTop: "0.5rem" }}>{t("map.loading")}</p>
       )}
     </div>
   );

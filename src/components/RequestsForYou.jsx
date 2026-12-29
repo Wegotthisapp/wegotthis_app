@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
-import { formatKm, hasMatchSetup, loadMatchProfile, loadMatchingTasks } from "../lib/matching";
+import { hasMatchSetup, loadMatchProfile, loadMatchingTasks } from "../lib/matching";
+import { useT, useLabels } from "../i18n";
+import { formatAway } from "../i18n/format";
 
 // Home page list of open requests that fit the logged-in helper.
 export default function RequestsForYou() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const tr = useT();
+  const labels = useLabels();
   const [state, setState] = useState({ loading: true, profile: null, tasks: [], error: "" });
 
   useEffect(() => {
@@ -18,7 +22,7 @@ export default function RequestsForYou() {
         const tasks = await loadMatchingTasks(profile);
         if (alive) setState({ loading: false, profile, tasks, error: "" });
       } catch (e) {
-        if (alive) setState({ loading: false, profile: null, tasks: [], error: e?.message || "Could not load." });
+        if (alive) setState({ loading: false, profile: null, tasks: [], error: e?.message || tr("rfy.loadError") });
       }
     })();
     return () => {
@@ -31,9 +35,9 @@ export default function RequestsForYou() {
   return (
     <section style={styles.box}>
       <div style={styles.head}>
-        <h2 style={styles.title}>Requests for you</h2>
+        <h2 style={styles.title}>{tr("rfy.title")}</h2>
         {state.profile && hasMatchSetup(state.profile) && (
-          <span style={styles.sub}>within {Number(state.profile.max_radius_km) || 5} km of your area</span>
+          <span style={styles.sub}>{tr("rfy.within", { km: Number(state.profile.max_radius_km) || 5 })}</span>
         )}
       </div>
 
@@ -41,14 +45,11 @@ export default function RequestsForYou() {
         <p style={styles.muted}>{state.error}</p>
       ) : !hasMatchSetup(state.profile) ? (
         <p style={styles.muted}>
-          Tell us where and how you can help, and we'll show matching requests here and let you know
-          when new ones are posted.{" "}
-          <Link to="/profile#get-matched">Set it up in your profile</Link>
+          {tr("rfy.setupText")} <Link to="/profile#get-matched">{tr("rfy.setupLink")}</Link>
         </p>
       ) : state.tasks.length === 0 ? (
         <p style={styles.muted}>
-          No matching requests right now. You'll get a pop-up when one is posted.{" "}
-          <Link to="/profile#get-matched">Change what you match</Link>
+          {tr("rfy.none")} <Link to="/profile#get-matched">{tr("rfy.change")}</Link>
         </p>
       ) : (
         <div style={styles.list}>
@@ -57,15 +58,15 @@ export default function RequestsForYou() {
               <div style={{ minWidth: 0 }}>
                 <div style={styles.cardTitle}>{t.title}</div>
                 <div style={styles.meta}>
-                  {[t.category, formatKm(t.distance_km), t.location_text].filter(Boolean).join(" · ")}
+                  {[labels.category(t.category), formatAway(tr, t.distance_km), t.location_text].filter(Boolean).join(" · ")}
                 </div>
               </div>
               <div style={styles.actions}>
                 <button style={styles.primary} onClick={() => navigate(`/chat/task/${t.id}/user/${t.user_id}`)}>
-                  Chat
+                  {tr("rfy.chat")}
                 </button>
                 <button style={styles.secondary} onClick={() => navigate(`/task/${t.id}`)}>
-                  View
+                  {tr("rfy.view")}
                 </button>
               </div>
             </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { chatStage, fetchInbox, personColor, type InboxRow } from "../data/inbox";
 import { useAuth } from "../auth/useAuth";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useLang, useDates, noteText } from "../i18n";
 
 type Tab = "mine" | "responded" | "archive";
 type ArchiveView = "requested" | "helped" | "all";
@@ -60,6 +61,7 @@ function rank(status: string, fading: boolean) {
 
 export default function Inbox() {
   const { user } = useAuth();
+  const { t } = useLang();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -172,25 +174,25 @@ export default function Inbox() {
 
   let content: React.ReactNode;
   if (loading) {
-    content = <div style={styles.empty}>Loading…</div>;
+    content = <div style={styles.empty}>{t("common.loading")}</div>;
   } else if (personId) {
     const list = data.allCurrent.filter((r) => r.other_user_id === personId);
     content = list.length ? (
       list.map((r) => renderResponded(r, chatStage(r) === "fading", false))
     ) : (
-      <div style={styles.empty}>No current chats with this person.</div>
+      <div style={styles.empty}>{t("inbox.emptyPerson")}</div>
     );
   } else if (tab === "mine") {
     content = data.myGroups.length ? (
       data.myGroups.map((g) => renderMyTask(g, chatStage(g.people[0]) === "fading"))
     ) : (
-      <div style={styles.empty}>No chats on your tasks yet.</div>
+      <div style={styles.empty}>{t("inbox.emptyMine")}</div>
     );
   } else if (tab === "responded") {
     content = data.respondedCurrent.length ? (
       data.respondedCurrent.map((r) => renderResponded(r, chatStage(r) === "fading"))
     ) : (
-      <div style={styles.empty}>No chats on other people's tasks yet.</div>
+      <div style={styles.empty}>{t("inbox.emptyResponded")}</div>
     );
   } else {
     // Archive: finished tasks, newest first, searchable.
@@ -213,7 +215,7 @@ export default function Inbox() {
     content = entries.length ? (
       entries.map((e) => e.node)
     ) : (
-      <div style={styles.empty}>{q ? "Nothing matches your search." : "The archive is empty."}</div>
+      <div style={styles.empty}>{q ? t("inbox.noMatch") : t("inbox.archiveEmpty")}</div>
     );
   }
 
@@ -223,15 +225,15 @@ export default function Inbox() {
   return (
     <div style={styles.page}>
       <div style={styles.header}>
-        <h1 style={styles.title}>Inbox</h1>
+        <h1 style={styles.title}>{t("inbox.title")}</h1>
 
         {!personId && (
           <div style={styles.tabs}>
             {(
               [
-                ["mine", "My tasks"],
-                ["responded", "Tasks I responded to"],
-                ["archive", "Archive"],
+                ["mine", t("inbox.tabMine")],
+                ["responded", t("inbox.tabResponded")],
+                ["archive", t("inbox.tabArchive")],
               ] as [Tab, string][]
             ).map(([key, label]) => (
               <button
@@ -249,10 +251,10 @@ export default function Inbox() {
       {personId ? (
         <div style={styles.personHeader}>
           <button style={styles.backLink} onClick={() => setPersonId(null)}>
-            ← All chats
+            {t("inbox.allChats")}
           </button>
           <div style={{ ...styles.personHeaderName, color: personColor(personId).strong }}>
-            Chats with {personName || "this person"}
+            {t("inbox.chatsWith", { name: personName || t("inbox.thisPerson") })}
           </div>
         </div>
       ) : tab === "archive" ? (
@@ -260,9 +262,9 @@ export default function Inbox() {
           <div style={styles.tabs}>
             {(
               [
-                ["all", "All"],
-                ["requested", "Tasks I requested"],
-                ["helped", "Tasks I helped with"],
+                ["all", t("inbox.archiveAll")],
+                ["requested", t("inbox.archiveRequested")],
+                ["helped", t("inbox.archiveHelped")],
               ] as [ArchiveView, string][]
             ).map(([key, label]) => (
               <button
@@ -277,15 +279,15 @@ export default function Inbox() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search the archive"
+            placeholder={t("inbox.search")}
             style={styles.search}
           />
         </div>
       ) : (
         <div style={styles.subhead}>
           {tab === "mine"
-            ? "Tasks you posted. Accepted ones are on top; finished ones fade and move to the archive after 24 hours."
-            : "Tasks you answered. The colour shows the person — the same colour is the same person."}
+            ? t("inbox.subMine")
+            : t("inbox.subResponded")}
         </div>
       )}
 
@@ -295,12 +297,13 @@ export default function Inbox() {
 }
 
 function StatusPill({ status }: { status: string }) {
+  const { t } = useLang();
   const map: Record<string, [string, string, string]> = {
-    in_progress: ["Accepted", "#dcfce7", "#166534"],
-    taken: ["Someone else is helping", "#f1f5f9", "#64748b"],
-    completed: ["Completed", "#e2e8f0", "#334155"],
-    cancelled: ["Cancelled", "#fee2e2", "#991b1b"],
-    open: ["Open", "#eef2ff", "#4338ca"],
+    in_progress: [t("pill.accepted"), "#dcfce7", "#166534"],
+    taken: [t("pill.taken"), "#f1f5f9", "#64748b"],
+    completed: [t("status.completed"), "#e2e8f0", "#334155"],
+    cancelled: [t("status.cancelled"), "#fee2e2", "#991b1b"],
+    open: [t("status.open"), "#eef2ff", "#4338ca"],
   };
   const [label, bg, fg] = map[status] ?? map.open;
   return <span style={{ ...styles.chip, background: bg, color: fg, borderColor: bg }}>{label}</span>;
@@ -338,19 +341,21 @@ function MyTaskItem({
   onOpen: () => void;
 }) {
   const n = group.people.length;
+  const { t, lang } = useLang();
+  const { dateTime } = useDates();
   return (
     <div {...cardProps(onOpen)} style={{ ...styles.card, ...(faded ? fadedStyle : null) }}>
       <div style={styles.cardTop}>
         <div style={styles.cardBody}>
           <div style={styles.cardTitle}>{group.task_title}</div>
           <div style={styles.respondersLine}>
-            {n === 1 ? "1 person responded" : `${n} people responded`}
+            {n === 1 ? t("inbox.oneResponded") : t("inbox.manyResponded", { n })}
           </div>
           <div style={{ ...styles.cardPreview, fontWeight: group.unread ? 700 : 400 }}>
-            {group.last_message_text ?? "No messages yet"}
+            {noteText(lang, group.last_message_text) ?? t("inbox.noMessages")}
           </div>
           <div style={styles.cardMeta}>
-            {group.last_message_at ? new Date(group.last_message_at).toLocaleString() : "—"}
+            {group.last_message_at ? dateTime(group.last_message_at) : "—"}
           </div>
         </div>
         <div style={styles.cardSide}>
@@ -378,8 +383,10 @@ function RespondedItem({
   onShowPerson?: () => void;
   onOpen: () => void;
 }) {
+  const { t, lang } = useLang();
+  const { dateTime } = useDates();
   const color = personColor(row.other_user_id);
-  const name = row.other_user_name || "Someone";
+  const name = row.other_user_name || t("common.someone");
   const unread = row.unread_count ?? 0;
 
   return (
@@ -398,7 +405,7 @@ function RespondedItem({
             {chatsWithPerson > 1 && onShowPerson ? (
               <button
                 type="button"
-                title={`Show all ${chatsWithPerson} chats with ${name}`}
+                title={t("inbox.showAll", { n: chatsWithPerson, name })}
                 onClick={(e) => {
                   e.stopPropagation();
                   onShowPerson();
@@ -415,10 +422,10 @@ function RespondedItem({
             )}
             <div style={styles.cardTitle}>{row.task_title}</div>
             <div style={{ ...styles.cardPreview, fontWeight: unread ? 700 : 400 }}>
-              {row.last_message_text ?? "No messages yet"}
+              {noteText(lang, row.last_message_text) ?? t("inbox.noMessages")}
             </div>
             <div style={styles.cardMeta}>
-              {row.last_message_at ? new Date(row.last_message_at).toLocaleString() : "—"}
+              {row.last_message_at ? dateTime(row.last_message_at) : "—"}
             </div>
           </div>
         </div>

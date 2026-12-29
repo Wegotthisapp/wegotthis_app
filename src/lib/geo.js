@@ -28,14 +28,19 @@ export function areaLabel(address) {
   return [area, city].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
 }
 
+import { currentLang } from "../i18n";
+
 const NOMINATIM = "https://nominatim.openstreetmap.org";
+
+// Place names in the app's language (e.g. "Milano" vs "Milan").
+const langParam = () => `&accept-language=${encodeURIComponent(currentLang())}`;
 
 // OpenStreetMap's free geocoder. Fine for low traffic; called only on an
 // explicit user action (never per keystroke), per its usage policy.
 export async function searchPlaces(query) {
-  const url = `${NOMINATIM}/search?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
+  const url = `${NOMINATIM}/search?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query)}${langParam()}`;
   const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) throw new Error("Address search is unavailable right now.");
+  if (!res.ok) throw new Error("search-unavailable");
   const data = await res.json();
   return (data || []).map((r) => ({
     lat: Number(r.lat),
@@ -47,7 +52,7 @@ export async function searchPlaces(query) {
 
 export async function reverseArea(lat, lng) {
   try {
-    const url = `${NOMINATIM}/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=${lat}&lon=${lng}`;
+    const url = `${NOMINATIM}/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=${lat}&lon=${lng}${langParam()}`;
     const res = await fetch(url, { headers: { Accept: "application/json" } });
     if (!res.ok) return "";
     const data = await res.json();
