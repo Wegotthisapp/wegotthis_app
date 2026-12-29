@@ -18,6 +18,11 @@ export default function Auth() {
         <>
           <h2>{t("auth.confirmedTitle")}</h2>
           <p>{t("auth.confirmedText")}</p>
+          <p>
+            <Link to="/verify-phone" state={{ from: "/profile" }}>
+              <strong>{t("auth.nextPhone")}</strong>
+            </Link>
+          </p>
           <Link to="/profile">{t("auth.goProfile")}</Link>
         </>
       ) : (
